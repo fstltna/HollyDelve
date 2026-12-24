@@ -1,0 +1,983 @@
+; ==========================================================================
+;  HollyDelve - everything you see, hear about and click on
+; ==========================================================================
+
+Const #WINW = 1024
+Const #WINH = 640
+Const #VW = 24          ; map view in tiles
+Const #VH = 17
+Const #TS = 32
+Const #PX = 768         ; side panel
+Const #MY = 544         ; message area
+
+Const #COL_TEXT = $E8E0D0
+Const #COL_DIM = $8E8798
+Const #COL_GOOD = $8FD694
+Const #COL_BAD = $FF7A6B
+Const #COL_WARN = $FFB95A
+Const #COL_GOLD = $FFD966
+Const #COL_BACK = $14101C
+Const #COL_EDGE = $4A3F5E
+Const #COL_HIGH = $3A2F52
+
+; ------------------------------------------------------- input
+Function p_OnKey(msg)
+   Local k = msg.key
+   If (k = "LSHIFT") Or (k = "RSHIFT") Or (k = "LALT") Or (k = "RALT") Or (k = "LCOMMAND") Or (k = "RCOMMAND") Or (k = "LCONTROL") Or (k = "RCONTROL") Then Return()
+   Local sh = 0
+   If (msg.modifiers & (#MODLSHIFT | #MODRSHIFT)) <> 0 Then sh = 1
+   If ListItems(kq) < 4 Then InsertItem(kq, {key = k, shift = sh, x = 0, y = 0})
+EndFunction
+
+Function p_OnMouse(msg)
+   If ListItems(kq) < 4 Then InsertItem(kq, {key = "CLICK", shift = 0, x = MouseX(), y = MouseY()})
+EndFunction
+
+Function p_OnClose(msg)
+   kq = {{key = "QUIT", shift = 0, x = 0, y = 0}}
+EndFunction
+
+; waits for a key or click.  sets kshift, mx and my
+Function p_GetKey()
+   While ListItems(kq) = 0
+      WaitEvent
+   Wend
+   Local e = kq[0]
+   RemoveItem(kq, 0)
+   kshift = e.shift
+   mx = e.x
+   my = e.y
+   If e.key = "QUIT"
+      If ingame = 1
+         If p.hp > 0 Then p_SaveGame()
+      EndIf
+      End
+   EndIf
+   Return(e.key)
+EndFunction
+
+; direction 0-7 for a movement key, or -1
+Function p_KeyDir(k)
+   If (k = "UP") Or (k = "NP8") Or (k = "8") Then Return(0)
+   If (k = "PAGEUP") Or (k = "NP9") Or (k = "9") Or (k = "U") Then Return(1)
+   If (k = "RIGHT") Or (k = "NP6") Or (k = "6") Then Return(2)
+   If (k = "PAGEDOWN") Or (k = "NP3") Or (k = "3") Or (k = "N") Then Return(3)
+   If (k = "DOWN") Or (k = "NP2") Or (k = "2") Then Return(4)
+   If (k = "END") Or (k = "NP1") Or (k = "1") Or (k = "B") Then Return(5)
+   If (k = "LEFT") Or (k = "NP4") Or (k = "4") Then Return(6)
+   If (k = "HOME") Or (k = "NP7") Or (k = "7") Or (k = "Y") Then Return(7)
+   Return(-1)
+EndFunction
+
+; ------------------------------------------------------- text and messages
+Function p_Font(size)
+   SetFont(#SANS, size)
+   SetFontStyle(#ANTIALIAS)
+EndFunction
+
+Function p_Text(x, y, s, col)
+   TextOut(x, y, s, {Color = col})
+EndFunction
+
+Function p_TextR(x, y, s, col)
+   TextOut(x - TextWidth(s), y, s, {Color = col})
+EndFunction
+
+Function p_TextC(x, y, s, col)
+   TextOut(x - Int(TextWidth(s) / 2), y, s, {Color = col})
+EndFunction
+
+Function p_Msg(s, col)
+   Local n = ListItems(msgs)
+   If n > 0
+      If msgs[n - 1].s = s
+         msgs[n - 1].n = msgs[n - 1].n + 1
+         Return()
+      EndIf
+   EndIf
+   InsertItem(msgs, {s = s, c = col, n = 1, t = turn})
+   If ListItems(msgs) > 150 Then RemoveItem(msgs, 0)
+EndFunction
+
+Function p_MsgText(m)
+   If m.n > 1 Then Return(m.s .. " (x" .. m.n .. ")")
+   Return(m.s)
+EndFunction
+
+Function p_Tile(t, x, y)
+   DisplayBrushPart(1, (t % 16) * #TS, Int(t / 16) * #TS, x, y, #TS, #TS)
+EndFunction
+
+Function p_TileDim(t, x, y)
+   DisplayBrushPart(2, (t % 16) * #TS, Int(t / 16) * #TS, x, y, #TS, #TS)
+EndFunction
+
+Function p_Panel(x, y, w, h)
+   Box(x, y, w, h, #COL_EDGE)
+   Box(x + 2, y + 2, w - 4, h - 4, #COL_BACK)
+EndFunction
+
+Function p_Bar(x, y, w, v, top, col, name)
+   Box(x, y, w, 16, $2A2338)
+   If (top > 0) And (v > 0)
+      Local f = Int(w * p_Clamp(v / top, 0, 1))
+      If f > 0 Then Box(x, y, f, 16, col)
+   EndIf
+   p_Text(x + 5, y, name, #WHITE)
+   p_TextR(x + w - 5, y, Int(v) .. " / " .. Int(top), #WHITE)
+EndFunction
+
+; ------------------------------------------------------- the map view
+Function p_Camera()
+   camx = p_Clamp(p.x - 12, 0, #MW - #VW)
+   camy = p_Clamp(p.y - 8, 0, #MH - #VH)
+   If p.depth = 0
+      camx = 0
+      camy = 0
+   EndIf
+EndFunction
+
+Function p_DrawCell(c, sx, sy, bright)
+   Local f = mp[c]
+   Local th = 0
+   If p.depth > 7 Then th = 1
+   If p.depth > 14 Then th = 2
+   Local base = #T_FLOOR0A + th * 4
+   If (c * 7 + Int(c / #MW) * 3) % 5 = 0 Then base = base + 1
+   Local over = -1
+   If f >= #F_GRASS
+      If f = #F_GRASS
+         base = #T_GRASSA
+      ElseIf f = #F_GRASSF
+         base = #T_GRASSB
+      ElseIf f = #F_PATH
+         base = #T_PATH
+      ElseIf f = #F_TREE
+         base = #T_TREE
+      ElseIf f = #F_WATER
+         base = #T_WATER
+      ElseIf f = #F_ROOF
+         base = #T_ROOF
+      ElseIf f = #F_HOUSE
+         base = #T_HOUSE
+      Else
+         base = #T_SHOP0 + f - #F_SHOP
+      EndIf
+   ElseIf p_Rock(f)
+      base = #T_TOP0 + th * 4
+      If c + #MW < #MW * #MH
+         If (Not p_Rock(mp[c + #MW])) And (seen[c + #MW] = 1) Then base = #T_FACE0 + th * 4
+      EndIf
+      If f = #F_VEIN Then over = #T_VEIN
+      If f = #F_GVEIN Then over = #T_VEINGOLD
+   Else
+      If p.depth = 0 Then base = #T_PATH
+      If (f = #F_DOOR) Or (f = #F_LOCKED)
+         over = #T_DOOR
+      ElseIf f = #F_OPEN
+         over = #T_DOOROPEN
+      ElseIf f = #F_RUBBLE
+         over = #T_RUBBLE
+      ElseIf f = #F_DOWN
+         over = #T_STAIRDN
+      ElseIf f = #F_UP
+         over = #T_STAIRUP
+      ElseIf (f >= #F_TRAP) And (f <= #F_TRAP + 4)
+         over = #T_TRAP_PIT + f - #F_TRAP
+      EndIf
+   EndIf
+   If bright
+      p_Tile(base, sx, sy)
+      If over >= 0 Then p_Tile(over, sx, sy)
+   Else
+      p_TileDim(base, sx, sy)
+      If over >= 0 Then p_TileDim(over, sx, sy)
+   EndIf
+EndFunction
+
+Function p_DrawView()
+   p_Camera()
+   Box(0, 0, #PX, #MY, $07050B)
+   For Local vy = 0 To #VH - 1
+      For Local vx = 0 To #VW - 1
+         Local c = (camy + vy) * #MW + camx + vx
+         If seen[c] = 1
+            If (vs[c] = stamp) Or (p.depth = 0)
+               p_DrawCell(c, vx * #TS, vy * #TS, True)
+            Else
+               p_DrawCell(c, vx * #TS, vy * #TS, False)
+            EndIf
+         EndIf
+      Next
+   Next
+   For Local i = 0 To ListItems(fl) - 1
+      Local it = fl[i]
+      Local vx = it.x - camx
+      Local vy = it.y - camy
+      If (vx >= 0) And (vy >= 0) And (vx < #VW) And (vy < #VH)
+         If seen[p_Pos(it.x, it.y)] = 1
+            If p_Visible(it.x, it.y)
+               p_Tile(p_ItemTile(it), vx * #TS, vy * #TS)
+            Else
+               p_TileDim(p_ItemTile(it), vx * #TS, vy * #TS)
+            EndIf
+         EndIf
+      EndIf
+   Next
+   For Local i = 0 To ListItems(ml) - 1
+      Local m = ml[i]
+      Local vx = m.x - camx
+      Local vy = m.y - camy
+      If (vx >= 0) And (vy >= 0) And (vx < #VW) And (vy < #VH) And (m.hp > 0)
+         If p_MonShown(m)
+            p_Tile(mons[m.t].tile, vx * #TS, vy * #TS)
+            If m.hp < m.mhp
+               Box(vx * #TS + 3, vy * #TS, 26, 3, $401818)
+               Box(vx * #TS + 3, vy * #TS, 1 + Int(25 * m.hp / m.mhp), 3, $E05A4A)
+            EndIf
+            If m.slp > 0 Then p_Text(vx * #TS + 22, vy * #TS - 4, "z", #WHITE)
+         EndIf
+      EndIf
+   Next
+   p_Tile(calling[p.calling].tile, (p.x - camx) * #TS, (p.y - camy) * #TS)
+EndFunction
+
+; ------------------------------------------------------- side panel and messages
+Function p_DrawSide()
+   Local x = #PX + 14
+   Local w = #WINW - #PX - 28
+   p_Panel(#PX, 0, #WINW - #PX, #WINH)
+   p_Font(20)
+   p_Text(x, 10, p.name, #COL_GOLD)
+   p_Font(14)
+   p_Text(x, 36, folk[p.folk].name .. " " .. calling[p.calling].name, #COL_TEXT)
+   p_TextR(x + w, 36, "Level " .. p.lv, #COL_TEXT)
+   p_Font(13)
+   p_Bar(x, 60, w, p.hp, p.mhp, $B23A3A, "Health")
+   p_Bar(x, 80, w, p.mp, p.mmp, $3B62B8, "Mana")
+   If p.lv < #MAXLEVEL
+      Local lo = 0
+      If p.lv > 1 Then lo = p_XPNeed(p.lv - 1)
+      p_Bar(x, 100, w, p_Clamp(p.xp - lo, 0, 999999), p_XPNeed(p.lv) - lo, $8A6A2A, "Experience")
+   EndIf
+   For Local i = 0 To 4
+      Local yy = 126 + i * 18
+      p_Text(x, yy, statname[i], #COL_DIM)
+      p_TextR(x + 90, yy, p.stat[i] .. "", #COL_TEXT)
+   Next
+   p_Text(x + 112, 126, "Armour", #COL_DIM)
+   p_TextR(x + w, 126, p.ac .. "", #COL_TEXT)
+   p_Text(x + 112, 144, "Blows", #COL_DIM)
+   p_TextR(x + w, 144, p.blows .. "", #COL_TEXT)
+   p_Text(x + 112, 162, "Speed", #COL_DIM)
+   p_TextR(x + w, 162, p_Signed(p.spd - 10), #COL_TEXT)
+   p_Text(x + 112, 180, "Gold", #COL_DIM)
+   p_TextR(x + w, 180, p.gold .. "", #COL_GOLD)
+   p_Text(x + 112, 198, "Depth", #COL_DIM)
+   If p.depth = 0
+      p_TextR(x + w, 198, "Town", #COL_TEXT)
+   Else
+      p_TextR(x + w, 198, p.depth .. " / " .. #BOTTOM, #COL_TEXT)
+   EndIf
+   ; what you hold
+   Local yy = 224
+   For Local i = 0 To 2
+      Local s = #C_WEAPON
+      If i = 1 Then s = #C_BOW
+      If i = 2 Then s = #C_LIGHT
+      If worn[s].n > 0
+         p_Tile(p_ItemTile(worn[s]), x - 4, yy)
+         p_Text(x + 32, yy + 1, kinds[worn[s].k].name, #COL_TEXT)
+         Local t = ""
+         If s = #C_WEAPON Then t = kinds[worn[s].k].a .. "d" .. kinds[worn[s].k].b .. " " .. p_Signed(p.tdam)
+         If s = #C_BOW Then t = "x" .. kinds[worn[s].k].a .. ", " .. p_AmmoCount() .. " shots"
+         If s = #C_LIGHT
+            t = "never fades"
+            If kinds[worn[s].k].b > 0 Then t = worn[s].ch .. " turns left"
+         EndIf
+         p_Text(x + 32, yy + 16, t, #COL_DIM)
+      Else
+         p_Text(x + 32, yy + 8, "no " .. LowerStr(slotname[s]), #COL_DIM)
+      EndIf
+      yy = yy + 36
+   Next
+   ; conditions
+   Local cond = ""
+   If p.poison > 0 Then cond = cond .. "Poisoned  "
+   If p.conf > 0 Then cond = cond .. "Confused  "
+   If p.blind > 0 Then cond = cond .. "Blind  "
+   If p.held > 0 Then cond = cond .. "Held  "
+   If p.wt > p.wtmax Then cond = cond .. "Burdened  "
+   If p.food < 400
+      cond = cond .. "Weak  "
+   ElseIf p.food < 1200
+      cond = cond .. "Hungry  "
+   EndIf
+   p_Text(x, 336, cond, #COL_BAD)
+   cond = ""
+   If p.haste > 0 Then cond = cond .. "Quick  "
+   If p.hero > 0 Then cond = cond .. "Bold  "
+   If p.prot > 0 Then cond = cond .. "Sheltered  "
+   If p.recall > 0 Then cond = cond .. "Bell ringing"
+   p_Text(x, 353, cond, #COL_GOOD)
+   ; who is here
+   Box(x, 374, w, 1, #COL_EDGE)
+   yy = 380
+   Local n = 0
+   For Local i = 0 To ListItems(ml) - 1
+      Local m = ml[i]
+      If (m.hp > 0) And p_MonShown(m)
+         n = n + 1
+         If n <= 5
+            p_Tile(mons[m.t].tile, x - 4, yy)
+            Local col = #COL_TEXT
+            If mons[m.t].fn = 1 Then col = #COL_GOLD
+            p_Text(x + 32, yy + 2, mons[m.t].name, col)
+            Box(x + 32, yy + 21, w - 32, 5, $2A2338)
+            Box(x + 32, yy + 21, 1 + Int((w - 33) * p_Clamp(m.hp / m.mhp, 0, 1)), 5, $B23A3A)
+            yy = yy + 36
+         EndIf
+      EndIf
+   Next
+   If n > 5 Then p_Text(x, yy, "... and " .. (n - 5) .. " more", #COL_DIM)
+   If n = 0
+      p_Text(x, 384, "I pack    W worn    C cast", #COL_DIM)
+      p_Text(x, 403, "F fire    E explore    Z rest", #COL_DIM)
+      p_Text(x, 422, "S search    T dig    L look", #COL_DIM)
+      p_Text(x, 441, "M map    P person    J journal", #COL_DIM)
+      p_Text(x, 460, "Return: use stairs", #COL_DIM)
+      p_Text(x, 479, "Shift + direction: run", #COL_DIM)
+      p_Text(x, 498, "Click the map to walk there", #COL_DIM)
+      p_Text(x, 517, "H help    Q save and quit", #COL_DIM)
+   EndIf
+EndFunction
+
+Function p_AmmoCount()
+   Local n = 0
+   If worn[#C_BOW].n = 0 Then Return(0)
+   For Local i = 0 To ListItems(pack) - 1
+      If kinds[pack[i].k].cat = #C_AMMO
+         If kinds[pack[i].k].c = kinds[worn[#C_BOW].k].b Then n = n + pack[i].n
+      EndIf
+   Next
+   Return(n)
+EndFunction
+
+Function p_DrawMsgs()
+   p_Panel(0, #MY, #PX, #WINH - #MY)
+   p_Font(14)
+   Local n = ListItems(msgs)
+   For Local i = 0 To 4
+      Local k = n - 5 + i
+      If k >= 0
+         Local col = msgs[k].c
+         If msgs[k].t < turn - 1 Then col = #COL_DIM
+         p_Text(10, #MY + 5 + i * 17, p_MsgText(msgs[k]), col)
+      EndIf
+   Next
+EndFunction
+
+Function p_Paint()
+   p_Font(13)
+   p_DrawView()
+   p_DrawSide()
+   p_DrawMsgs()
+EndFunction
+
+Function p_Redraw()
+   p_Paint()
+   Flip()
+EndFunction
+
+Function p_Pause(ticks)
+   Wait(ticks)
+EndFunction
+
+; ------------------------------------------------------- flying things
+Function p_Shoot(x0, y0, x1, y1, tile)
+   Local ray = p_Ray(x0, y0, x1, y1, p_Dist(x0, y0, x1, y1))
+   Local any = False
+   For Local i = 0 To ListItems(ray) - 1
+      If p_Visible(ray[i].x, ray[i].y)
+         Local vx = ray[i].x - camx
+         Local vy = ray[i].y - camy
+         If (vx >= 0) And (vy >= 0) And (vx < #VW) And (vy < #VH)
+            p_Paint()
+            p_Tile(tile, vx * #TS, vy * #TS)
+            Flip()
+            Wait(1)
+            any = True
+         EndIf
+      EndIf
+   Next
+   If any Then p_Redraw()
+EndFunction
+
+Function p_Blast(x, y, tile)
+   For Local r = 0 To 2
+      p_Paint()
+      For Local dy = -r To r
+         For Local dx = -r To r
+            If (x + dx > 0) And (y + dy > 0) And (x + dx < #MW - 1) And (y + dy < #MH - 1)
+               If p_Visible(x + dx, y + dy)
+                  Local vx = x + dx - camx
+                  Local vy = y + dy - camy
+                  If (vx >= 0) And (vy >= 0) And (vx < #VW) And (vy < #VH) Then p_Tile(tile, vx * #TS, vy * #TS)
+               EndIf
+            EndIf
+         Next
+      Next
+      Flip()
+      Wait(3)
+   Next
+   p_Redraw()
+EndFunction
+
+; ------------------------------------------------------- choosing things
+; list of {tile, txt, rt, col}.  returns the index, -1 for Esc, -2 for Tab
+Function p_Menu(title, list, foot)
+   Local n = ListItems(list)
+   Local cur = 0
+   Local w = 740
+   Local rowh = 32
+   If n > 14 Then rowh = 24
+   Local ty = Int((rowh - 17) / 2)
+   Local h = 92 + n * rowh
+   If h < 160 Then h = 160
+   Local x = Int((#WINW - w) / 2)
+   Local y = Int((#WINH - h) / 2)
+   Repeat
+      If ingame = 1
+         p_Paint()
+      Else
+         p_Backdrop()
+      EndIf
+      p_Panel(x, y, w, h)
+      p_Font(20)
+      p_Text(x + 18, y + 10, title, #COL_GOLD)
+      p_Font(14)
+      If n = 0 Then p_Text(x + 18, y + 60, "Nothing here.", #COL_DIM)
+      For Local i = 0 To n - 1
+         Local yy = y + 46 + i * rowh
+         If i = cur Then Box(x + 8, yy, w - 16, rowh, #COL_HIGH)
+         p_Text(x + 16, yy + ty, Chr(65 + i), #COL_DIM)
+         If list[i].tile >= 0 Then DisplayBrushPart(1, (list[i].tile % 16) * #TS, Int(list[i].tile / 16) * #TS + Int((#TS - rowh) / 2), x + 36, yy, #TS, rowh)
+         p_Text(x + 74, yy + ty, list[i].txt, list[i].col)
+         p_TextR(x + w - 18, yy + ty, list[i].rt, #COL_GOLD)
+      Next
+      p_Text(x + 18, y + h - 28, foot, #COL_DIM)
+      Flip()
+      Local k = p_GetKey()
+      If k = "ESC" Then Return(-1)
+      If k = "TAB" Then Return(-2)
+      If k = "CLICK"
+         If (mx < x) Or (mx >= x + w) Or (my < y) Or (my >= y + h) Then Return(-1)
+         If my >= y + h - 32 Then Return(-2)
+         Local r = Int((my - y - 46) / rowh)
+         If (my >= y + 46) And (r < n) Then Return(r)
+      ElseIf n = 0
+         Return(-1)
+      Else
+         If (k = "UP") Or (k = "NP8")
+            cur = (cur + n - 1) % n
+         ElseIf (k = "DOWN") Or (k = "NP2")
+            cur = (cur + 1) % n
+         ElseIf (k = "RETURN") Or (k = "ENTER") Or (k = "SPACE")
+            Return(cur)
+         ElseIf StrLen(k) = 1
+            Local v = Asc(k) - 65
+            If (v >= 0) And (v < n) Then Return(v)
+         EndIf
+      EndIf
+   Until False
+EndFunction
+
+; returns a direction 0-7 or -1
+Function p_AskDir(prompt)
+   p_Paint()
+   p_Prompt(prompt .. "  (direction key or click, Esc to cancel)")
+   Flip()
+   Repeat
+      Local k = p_GetKey()
+      If k = "ESC" Then Return(-1)
+      If k = "CLICK"
+         Local dx = p_Clamp(Int(mx / #TS) + camx - p.x, -1, 1)
+         Local dy = p_Clamp(Int(my / #TS) + camy - p.y, -1, 1)
+         For Local i = 0 To 7
+            If (dirx[i] = dx) And (diry[i] = dy) Then Return(i)
+         Next
+      EndIf
+      Local d = p_KeyDir(k)
+      If d >= 0 Then Return(d)
+   Until False
+EndFunction
+
+Function p_Prompt(s)
+   p_Font(15)
+   Box(0, 0, #PX, 26, #COL_EDGE)
+   Box(0, 0, #PX, 24, #COL_BACK)
+   p_Text(10, 3, s, #COL_GOLD)
+EndFunction
+
+; returns x, y or -1, -1
+Function p_Target()
+   Local list = {}
+   For Local i = 0 To ListItems(ml) - 1
+      Local m = ml[i]
+      If (m.hp > 0) And p_InSight(m.x, m.y) And p_MonShown(m)
+         Local vx = m.x - camx
+         Local vy = m.y - camy
+         If (vx >= 0) And (vy >= 0) And (vx < #VW) And (vy < #VH)
+            ; nearest first
+            Local at = 0
+            Local d = p_Dist(m.x, m.y, p.x, p.y)
+            While at < ListItems(list)
+               If p_Dist(list[at].x, list[at].y, p.x, p.y) > d Then Break
+               at = at + 1
+            Wend
+            InsertItem(list, m, at)
+         EndIf
+      EndIf
+   Next
+   If ListItems(list) = 0
+      Local k = p_AskDir("Aim in which direction?")
+      If k < 0 Then Return(-1, -1)
+      Return(p_Clamp(p.x + dirx[k] * 10, 1, #MW - 2), p_Clamp(p.y + diry[k] * 10, 1, #MH - 2))
+   EndIf
+   Local cur = 0
+   Repeat
+      Local m = list[cur]
+      p_Paint()
+      p_Tile(#T_CURSOR, (m.x - camx) * #TS, (m.y - camy) * #TS)
+      p_Prompt("Target: " .. mons[m.t].name .. "   Return or F to shoot, Tab for the next, Esc to cancel")
+      Flip()
+      Local k = p_GetKey()
+      If k = "ESC" Then Return(-1, -1)
+      If (k = "RETURN") Or (k = "ENTER") Or (k = "SPACE") Or (k = "F") Then Return(m.x, m.y)
+      If k = "CLICK"
+         For Local i = 0 To ListItems(list) - 1
+            If (list[i].x = Int(mx / #TS) + camx) And (list[i].y = Int(my / #TS) + camy) Then Return(list[i].x, list[i].y)
+         Next
+      EndIf
+      If (k = "TAB") Or (k = "RIGHT") Or (k = "DOWN") Then cur = (cur + 1) % ListItems(list)
+      If (k = "LEFT") Or (k = "UP") Then cur = (cur + ListItems(list) - 1) % ListItems(list)
+   Until False
+EndFunction
+
+; ------------------------------------------------------- pages of text
+Function p_Page(title, lines, start)
+   Local top = start
+   Local per = 26
+   Local n = ListItems(lines)
+   Repeat
+      Box(0, 0, #WINW, #WINH, #COL_BACK)
+      p_Font(26)
+      p_Text(40, 18, title, #COL_GOLD)
+      p_Font(15)
+      For Local i = 0 To per - 1
+         If top + i < n
+            Local ln = lines[top + i]
+            Local yy = 66 + i * 20
+            If HaveItem(ln, "k")
+               p_Text(40, yy, ln.k, #COL_GOLD)
+               p_Text(110, yy, ln.s, ln.c)
+               p_Text(500, yy, ln.k2, #COL_GOLD)
+               p_Text(570, yy, ln.s2, ln.c)
+            Else
+               p_Text(40, yy, ln.s, ln.c)
+            EndIf
+         EndIf
+      Next
+      Local foot = "Any key to return"
+      If n > per Then foot = "Up and Down to scroll, Esc to return"
+      p_Text(40, #WINH - 34, foot, #COL_DIM)
+      Flip()
+      Local k = p_GetKey()
+      If n <= per Then Return()
+      If (k = "DOWN") Or (k = "PAGEDOWN") Or (k = "SPACE")
+         top = p_Clamp(top + 8, 0, n - per)
+      ElseIf (k = "UP") Or (k = "PAGEUP")
+         top = p_Clamp(top - 8, 0, n - per)
+      Else
+         Return()
+      EndIf
+   Until False
+EndFunction
+
+; a table row: key and meaning, twice
+Function p_HelpRow(lines, k1, t1, k2, t2)
+   InsertItem(lines, {s = t1, c = #COL_TEXT, k = k1, k2 = k2, s2 = t2})
+EndFunction
+
+Function p_HelpLine(lines, s, col)
+   InsertItem(lines, {s = s, c = col})
+EndFunction
+
+Function p_Help()
+   Local l = {}
+   p_HelpLine(l, "Candlewick's mine broke into something old, and now lamps go out by themselves.", #COL_TEXT)
+   p_HelpLine(l, "Twenty levels down lies Ummoth, the Unlit. Put an end to it, and bring back some gold.", #COL_TEXT)
+   p_HelpLine(l, "", #COL_TEXT)
+   p_HelpLine(l, "Move with the arrow keys or numeric pad. Diagonals: Y U B N, or Home, End, Page Up, Page Down.", #COL_TEXT)
+   p_HelpLine(l, "Hold Shift to run. Click a place you have seen to walk there. Walk into creatures to fight.", #COL_TEXT)
+   p_HelpLine(l, "", #COL_TEXT)
+   p_HelpRow(l, "I", "Pack: use, wear or drop things", "W", "What you are wearing")
+   p_HelpRow(l, "C", "Cast a spell", "F", "Fire your bow or sling")
+   p_HelpRow(l, "E", "Explore until something happens", "Z", "Rest until healed or disturbed")
+   p_HelpRow(l, "S", "Search for hidden doors and traps", "T", "Dig through rock or rubble")
+   p_HelpRow(l, "L", "Look at what is in view", "M", "Map of the level")
+   p_HelpRow(l, "P", "Your character sheet", "J", "Journal of messages")
+   p_HelpRow(l, "G", "Pick up what you stand on", "Space", "Wait a turn")
+   p_HelpRow(l, "Return", "Use stairs, or walk to known ones", "Q", "Save and quit")
+   p_HelpLine(l, "", #COL_TEXT)
+   p_HelpLine(l, "Buy light, food and a Scroll of the Homeward Bell. The bell takes you home, and back down again.", #COL_TEXT)
+   p_HelpLine(l, "Lamps burn down as you explore. Lanterns take oil; torches have to be replaced.", #COL_TEXT)
+   p_HelpLine(l, "The first blow on a sleeping creature always lands, and lands hard.", #COL_TEXT)
+   p_HelpLine(l, "Fight packs in a corridor, never in the open. Kill thieves quickly and you get your gold back.", #COL_TEXT)
+   p_HelpLine(l, "Unknown potions and scrolls usually name themselves when used. Most are kind.", #COL_TEXT)
+   p_HelpLine(l, "With a pick in hand, walk into rock to dig. Some veins gleam with gold.", #COL_TEXT)
+   p_HelpLine(l, "", #COL_TEXT)
+   p_HelpLine(l, "Death is final. The game saves itself when you change level and when you quit.", #COL_WARN)
+   p_Page("How to delve", l, 0)
+EndFunction
+
+Function p_Journal()
+   Local lines = {}
+   For Local i = 0 To ListItems(msgs) - 1
+      InsertItem(lines, {s = p_MsgText(msgs[i]), c = msgs[i].c})
+   Next
+   p_Page("Journal", lines, p_Clamp(ListItems(lines) - 26, 0, 9999))
+EndFunction
+
+Function p_YesNo(v, yes)
+   If v = 1 Then Return(yes)
+   Return("")
+EndFunction
+
+Function p_Person()
+   Local l = {}
+   Local cl = calling[p.calling]
+   InsertItem(l, {s = p.name .. ", " .. folk[p.folk].name .. " " .. cl.name .. " of level " .. p.lv, c = #COL_GOLD})
+   InsertItem(l, {s = "", c = #COL_TEXT})
+   For Local i = 0 To 4
+      InsertItem(l, {s = statname[i] .. ":  " .. p.stat[i] .. "   (" .. p_Signed(p_Mod(i)) .. ")", c = #COL_TEXT})
+   Next
+   InsertItem(l, {s = "", c = #COL_TEXT})
+   InsertItem(l, {s = "Health " .. p.hp .. " of " .. p.mhp .. "      Mana " .. p.mp .. " of " .. p.mmp, c = #COL_TEXT})
+   InsertItem(l, {s = "Experience " .. Int(p.xp) .. ", next level at " .. p_XPNeed(p.lv), c = #COL_TEXT})
+   InsertItem(l, {s = "Armour " .. p.ac .. "      Speed " .. p_Signed(p.spd - 10) .. "      Blows " .. p.blows .. " each turn", c = #COL_TEXT})
+   InsertItem(l, {s = "Fighting " .. p.mel .. "      Shooting " .. p.shoot .. "      Wands " .. p.dev .. "      Digging " .. p.dig, c = #COL_TEXT})
+   InsertItem(l, {s = "Finding things " .. p.srch .. "%      Quiet " .. p.stealth .. " of 9", c = #COL_TEXT})
+   InsertItem(l, {s = "Carrying " .. Int(p.wt / 10) .. " pounds, comfortable up to " .. Int(p.wtmax / 10), c = #COL_TEXT})
+   InsertItem(l, {s = "", c = #COL_TEXT})
+   Local r = p_YesNo(p.nofire, "resists fire   ") .. p_YesNo(p.nocold, "resists cold   ") .. p_YesNo(p.nopoison, "cannot be poisoned   ") .. p_YesNo(p.freeact, "cannot be held   ") .. p_YesNo(p.seeing, "senses minds   ") .. p_YesNo(p.regen, "heals quickly   ")
+   If r <> "" Then InsertItem(l, {s = "Gifts: " .. r, c = #COL_GOOD})
+   InsertItem(l, {s = "Creatures slain " .. p.kills .. "      Deepest level " .. p.maxdepth .. "      Turns " .. turn, c = #COL_TEXT})
+   p_Page("Your delver", l, 0)
+EndFunction
+
+Function p_LookAround()
+   Local list = {}
+   Local txt = {}
+   For Local i = 0 To ListItems(ml) - 1
+      Local m = ml[i]
+      If (m.hp > 0) And p_MonShown(m) And (ListItems(list) < 20)
+         Local s = "fresh"
+         If m.hp < m.mhp Then s = "hurt"
+         If m.hp < m.mhp / 3 Then s = "almost dead"
+         If m.slp > 0 Then s = s .. ", asleep"
+         InsertItem(list, {tile = mons[m.t].tile, txt = mons[m.t].name .. " - " .. mons[m.t].txt, rt = s, col = #COL_TEXT})
+      EndIf
+   Next
+   For Local i = 0 To ListItems(fl) - 1
+      If p_Visible(fl[i].x, fl[i].y) And (ListItems(list) < 20)
+         InsertItem(list, {tile = p_ItemTile(fl[i]), txt = p_ItemName(fl[i]), rt = "", col = #COL_DIM})
+      EndIf
+   Next
+   If ListItems(list) = 0
+      p_Msg("There is nothing to see here but rock.", #COL_DIM)
+      Return()
+   EndIf
+   p_Menu("In view", list, "Esc to return")
+EndFunction
+
+Function p_MapScreen()
+   Local s = 10
+   Local ox = 32
+   Local oy = 60
+   Box(0, 0, #WINW, #WINH, #COL_BACK)
+   p_Font(22)
+   Local name = "Candlewick"
+   If p.depth > 0 Then name = "Level " .. p.depth
+   p_Text(32, 14, name, #COL_GOLD)
+   p_Font(14)
+   p_TextR(#WINW - 32, 22, "You are white, stairs down gold, stairs up blue, doors brown, treasure green", #COL_DIM)
+   For Local y = 0 To #MH - 1
+      For Local x = 0 To #MW - 1
+         Local c = p_Pos(x, y)
+         If seen[c] = 1
+            Local f = mp[c]
+            Local col = $6B6078
+            If p_Rock(f) Then col = $2C2538
+            If f = #F_GVEIN Then col = $B8912E
+            If (f = #F_DOOR) Or (f = #F_LOCKED) Or (f = #F_OPEN) Then col = $A86B3A
+            If f = #F_RUBBLE Then col = $4B4450
+            If (f >= #F_TRAP) And (f <= #F_TRAP + 4) Then col = $C04A5A
+            If f = #F_DOWN Then col = $FFD966
+            If f = #F_UP Then col = $6FB7FF
+            If f = #F_TREE Then col = $2F5C33
+            If f >= #F_ROOF Then col = $8A4233
+            Box(ox + x * s, oy + y * s, s, s, col)
+         EndIf
+      Next
+   Next
+   For Local i = 0 To ListItems(fl) - 1
+      If seen[p_Pos(fl[i].x, fl[i].y)] = 1 Then Box(ox + fl[i].x * s + 2, oy + fl[i].y * s + 2, 6, 6, $4FCF8F)
+   Next
+   Box(ox + p.x * s, oy + p.y * s, s, s, #WHITE)
+   Flip()
+   Local k = p_GetKey()
+   If k = "CLICK"
+      Local x = Int((mx - ox) / s)
+      Local y = Int((my - oy) / s)
+      If (x > 0) And (y > 0) And (x < #MW - 1) And (y < #MH - 1) Then p_GoTo(x, y)
+   EndIf
+EndFunction
+
+; ------------------------------------------------------- pack and gear
+Function p_PackList(prices, shop)
+   Local list = {}
+   For Local i = 0 To ListItems(pack) - 1
+      Local rt = ""
+      Local col = #COL_TEXT
+      If prices
+         rt = p_Offer(shop, pack[i]) .. " gold"
+         If p_Offer(shop, pack[i]) = 0
+            rt = "not wanted"
+            col = #COL_DIM
+         EndIf
+      Else
+         rt = p_ItemInfo(pack[i])
+      EndIf
+      InsertItem(list, {tile = p_ItemTile(pack[i]), txt = p_ItemName(pack[i]), rt = rt, col = col})
+   Next
+   Return(list)
+EndFunction
+
+; returns True if a turn passed
+Function p_PackScreen()
+   Repeat
+      Local c = p_Menu("Your pack - " .. Int(p.wt / 10) .. " of " .. Int(p.wtmax / 10) .. " pounds", p_PackList(False, 0), "Choose an item, Tab for what you are wearing, Esc to return")
+      If c = -1 Then Return(False)
+      If c = -2 Then Return(p_WornScreen())
+      Local it = pack[c]
+      Local verb = "Use it"
+      Local cat = kinds[it.k].cat
+      If cat <= #C_LIGHT Then verb = "Wear or wield it"
+      If cat = #C_POTION Then verb = "Drink it"
+      If cat = #C_SCROLL Then verb = "Read it"
+      If cat = #C_WAND Then verb = "Point it at something"
+      If cat = #C_FOOD Then verb = "Eat it"
+      Local opts = {{tile = p_ItemTile(it), txt = verb, rt = "", col = #COL_TEXT}, {tile = -1, txt = "Drop one", rt = "", col = #COL_TEXT}, {tile = -1, txt = "Drop all of them", rt = "", col = #COL_TEXT}}
+      Local a = p_Menu(p_ItemName(it), opts, "Esc to go back")
+      If a = 0 Then Return(p_UseItem(c))
+      If a > 0
+         Local n = 1
+         If a = 2 Then n = it.n
+         If p_DropItem(p_CopyItem(it, n), p.x, p.y)
+            it.n = it.n - n
+            p_Msg("You drop " .. p_ItemName(p_CopyItem(it, n)) .. ".", #COL_TEXT)
+            If it.n < 1 Then RemoveItem(pack, c)
+            p_Recalc()
+            Return(True)
+         EndIf
+         p_Msg("There is no room to put it down.", #COL_WARN)
+         Return(False)
+      EndIf
+   Until False
+EndFunction
+
+Function p_WornScreen()
+   Local list = {}
+   For Local i = 0 To #SLOTS - 1
+      If worn[i].n > 0
+         InsertItem(list, {tile = p_ItemTile(worn[i]), txt = p_ItemName(worn[i]), rt = slotname[i], col = #COL_TEXT})
+      Else
+         InsertItem(list, {tile = -1, txt = "nothing", rt = slotname[i], col = #COL_DIM})
+      EndIf
+   Next
+   Local c = p_Menu("What you are wearing", list, "Choose something to take it off, Tab for your pack, Esc to return")
+   If c = -2 Then Return(p_PackScreen())
+   If c < 0 Then Return(False)
+   If worn[c].n = 0 Then Return(False)
+   Return(p_TakeOff(c))
+EndFunction
+
+; ------------------------------------------------------- shops
+Function p_Restock()
+   Local d = p_Clamp(p.maxdepth, 1, #BOTTOM)
+   Local staple = {{"Travel Loaf", "Pitch Torch", "Flask of Lamp Oil", "Brass Lantern", "Arrow", "Sling Stone"}, {"Paring Dagger", "Short Sword", "Miner's Pick", "Shepherd's Sling", "Hunting Bow", "Arrow"}, {"Quilted Robe", "Leather Jack", "Buckler", "Leather Cap", "Work Gloves", "Soft Boots"}, {"Mending", "Clear Water"}, {"Lamplight", "Naming", "the Homeward Bell", "Short Steps"}, {"Mending", "Curse Lifting"}}
+   stock = {}
+   For Local s = 0 To 5
+      Local list = {}
+      For Local i = 0 To ListItems(staple[s]) - 1
+         Local it = p_NewItem(p_KindByName(staple[s][i]), 1)
+         If kinds[it.k].cat >= #C_AMMO Then it.n = 5
+         If kinds[it.k].cat = #C_AMMO Then it.n = 60
+         If (it.n > 1) Or (p_R(5) > 0) Or (s = 0)
+            it.id = 1
+            InsertItem(list, it)
+         EndIf
+      Next
+      For Local n = 1 To 60
+         If ListItems(list) < 13
+            Local it = p_RandomItem(p_Clamp(d, 2, 15), 0)
+            If p_Deals(s, kinds[it.k].cat) And (it.cur = 0) And (kinds[it.k].cost > 0) And (kinds[it.k].cat <> #C_GEM)
+               it.id = 1
+               Local dup = False
+               For Local i = 0 To ListItems(list) - 1
+                  If (list[i].k = it.k) And (list[i].ego = it.ego) Then dup = True
+               Next
+               If Not dup Then InsertItem(list, it)
+            EndIf
+         EndIf
+      Next
+      InsertItem(stock, list)
+   Next
+EndFunction
+
+Function p_Deals(s, cat)
+   If s = 0
+      If (cat = #C_FOOD) Or (cat = #C_LIGHT) Or (cat = #C_OIL) Or (cat = #C_AMMO) Then Return(True)
+   ElseIf s = 1
+      If (cat <= #C_BOW) Or (cat = #C_AMMO) Then Return(True)
+   ElseIf s = 2
+      If (cat >= #C_BODY) And (cat <= #C_BOOTS) Then Return(True)
+   ElseIf s = 3
+      If cat = #C_POTION Then Return(True)
+   ElseIf s = 4
+      If (cat = #C_SCROLL) Or (cat = #C_WAND) Then Return(True)
+   ElseIf s = 5
+      If (cat = #C_RING) Or (cat = #C_AMULET) Or (cat = #C_GEM) Then Return(True)
+   EndIf
+   Return(False)
+EndFunction
+
+Function p_Offer(s, it)
+   If Not p_Deals(s, kinds[it.k].cat) Then Return(0)
+   Local v = p_ItemValue(it)
+   If kinds[it.k].cat = #C_GEM Then Return(v)
+   If v = 0 Then Return(0)
+   Return(p_Clamp(Int(v * 0.4), 1, 99999))
+EndFunction
+
+Function p_Price(it)
+   Return(Int(p_ItemValue(it) * 1.25) + 1)
+EndFunction
+
+Function p_Shop(s)
+   Local wares = stock[s]
+   p_Msg(shoptext[s], #COL_TEXT)
+   Local selling = False
+   Repeat
+      Local list = {}
+      Local extra = 0
+      Local c = 0
+      Local head = shopname[s] .. " - you have " .. p.gold .. " gold"
+      If selling
+         c = p_Menu(head, p_PackList(True, s), "Choose something to sell, Tab to buy, Esc to leave")
+         If c = -1 Then Break
+         If c = -2
+            selling = False
+         Else
+            Local it = pack[c]
+            Local g = p_Offer(s, it)
+            If g > 0
+               known[it.k] = 1
+               Local one = p_CopyItem(it, 1)
+               one.id = 1
+               p.gold = p.gold + g
+               p_Msg("You sell " .. p_ItemName(one) .. " for " .. g .. " gold.", #COL_GOLD)
+               p_TakeOne(c)
+               p_Recalc()
+               If (ListItems(wares) < 15) And (one.cur = 0) And (g > 2) Then InsertItem(wares, one)
+            EndIf
+         EndIf
+      Else
+         If s = 5
+            extra = 3
+            InsertItem(list, {tile = #T_FX_BOLT, txt = "Have your wounds seen to", rt = "15 gold", col = #COL_TEXT})
+            InsertItem(list, {tile = #T_FX_MAGIC, txt = "Have every curse lifted", rt = "60 gold", col = #COL_TEXT})
+            InsertItem(list, {tile = #T_FX_MAGIC, txt = "Have everything you own named", rt = p_NameAllPrice() .. " gold", col = #COL_TEXT})
+         EndIf
+         For Local i = 0 To ListItems(wares) - 1
+            Local col = #COL_TEXT
+            If p_Price(wares[i]) > p.gold Then col = #COL_DIM
+            known[wares[i].k] = 1
+            Local one = p_CopyItem(wares[i], 1)
+            Local rt = p_ItemInfo(one)
+            If rt <> "" Then rt = rt .. ",  "
+            InsertItem(list, {tile = p_ItemTile(one), txt = p_ItemName(one), rt = rt .. p_Price(one) .. " gold", col = col})
+         Next
+         c = p_Menu(head, list, "Choose something to buy, Tab to sell, Esc to leave")
+         If c = -1 Then Break
+         If c = -2
+            selling = True
+         ElseIf c < extra
+            Local cost = 15
+            If c = 1 Then cost = 60
+            If c = 2 Then cost = p_NameAllPrice()
+            If p.gold >= cost
+               p.gold = p.gold - cost
+               If c = 0
+                  p_Effect("healall", 9999)
+               ElseIf c = 1
+                  p_Effect("uncurse", 0)
+               Else
+                  For Local i = 0 To ListItems(pack) - 1
+                     pack[i].id = 1
+                     known[pack[i].k] = 1
+                  Next
+                  For Local i = 0 To #SLOTS - 1
+                     worn[i].id = 1
+                  Next
+                  p_Msg("The keeper names each thing in turn, kindly.", #COL_GOOD)
+               EndIf
+            Else
+               p_Msg("You cannot afford that.", #COL_WARN)
+            EndIf
+         Else
+            Local it = wares[c - extra]
+            Local cost = p_Price(it)
+            If cost > p.gold
+               p_Msg("You cannot afford that.", #COL_WARN)
+            Else
+               Local n = 1
+               ; ammunition comes by the ten
+               If (kinds[it.k].cat = #C_AMMO) And (p.gold >= cost * 10) Then n = p_Clamp(it.n, 1, 10)
+               Local one = p_CopyItem(it, n)
+               one.id = 1
+               If p_Give(one)
+                  p.gold = p.gold - cost * n
+                  p_Msg("You buy " .. p_ItemName(p_CopyItem(it, n)) .. " for " .. cost * n .. " gold.", #COL_GOLD)
+                  it.n = it.n - n
+                  If it.n < 1 Then RemoveItem(wares, c - extra)
+                  p_Recalc()
+               Else
+                  p_Msg("Your pack is full.", #COL_WARN)
+               EndIf
+            EndIf
+         EndIf
+      EndIf
+   Until False
+   ; step back out of the doorway
+   p.y = p.y + 1
+EndFunction
+
+Function p_NameAllPrice()
+   Local n = 0
+   For Local i = 0 To ListItems(pack) - 1
+      If (pack[i].id = 0) Or (known[pack[i].k] = 0) Then n = n + 1
+   Next
+   Return(25 + n * 12)
+EndFunction

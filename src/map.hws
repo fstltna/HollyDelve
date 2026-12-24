@@ -1,0 +1,567 @@
+; ==========================================================================
+;  HollyDelve - levels: digging them out, seeing them, finding the way
+; ==========================================================================
+
+Const #MW = 96
+Const #MH = 56
+
+Function p_Pos(x, y)
+   Return(y * #MW + x)
+EndFunction
+
+; Rnd() that accepts anything: result is 0 .. n-1, or 0 when n is below 2
+Function p_R(n)
+   n = Int(n)
+   If n < 2 Then Return(0)
+   Return(Rnd(n))
+EndFunction
+
+Function p_Dice(n, s)
+   Local t = 0
+   For Local i = 1 To n
+      t = t + 1 + p_R(s)
+   Next
+   Return(t)
+EndFunction
+
+Function p_Dist(x1, y1, x2, y2)
+   Local a = Abs(x1 - x2)
+   Local b = Abs(y1 - y2)
+   If a > b Then Return(a)
+   Return(b)
+EndFunction
+
+Function p_Clamp(v, lo, hi)
+   If v < lo Then Return(lo)
+   If v > hi Then Return(hi)
+   Return(v)
+EndFunction
+
+Function p_Solid(f)
+   If f = #F_FLOOR Then Return(False)
+   If f <= #F_RUBBLE Then Return(True)
+   If (f = #F_DOOR) Or (f = #F_SECRET) Or (f = #F_LOCKED) Or (f = #F_PERM) Then Return(True)
+   If (f >= #F_TREE) And (f <= #F_HOUSE) Then Return(True)
+   Return(False)
+EndFunction
+
+Function p_Opaque(f)
+   If (f = #F_TREE) Or (f = #F_WATER) Then Return(False)
+   Return(p_Solid(f))
+EndFunction
+
+; things drawn as rock
+Function p_Rock(f)
+   If (f >= #F_WALL) And (f <= #F_GVEIN) Then Return(True)
+   If (f = #F_SECRET) Or (f = #F_PERM) Then Return(True)
+   Return(False)
+EndFunction
+
+Function p_ClearGrids(fill)
+   mp = {}
+   seen = {}
+   litc = {}
+   mg = {}
+   room = {}
+   vs = {}
+   ls = {}
+   fs = {}
+   fd = {}
+   For Local i = 0 To #MW * #MH - 1
+      mp[i] = fill
+      seen[i] = 0
+      litc[i] = 0
+      mg[i] = 0
+      room[i] = 0
+      vs[i] = 0
+      ls[i] = 0
+      fs[i] = 0
+      fd[i] = 0
+   Next
+   stamp = 1
+   ml = {}
+   fl = {}
+   rooms = {}
+EndFunction
+
+; --------------------------------------------------------------- the town
+Function p_GenTown()
+   p_ClearGrids(#F_PERM)
+   Local tw = 24
+   Local th = 17
+   For Local y = 0 To th - 1
+      For Local x = 0 To tw - 1
+         Local f = #F_GRASS
+         If p_R(7) = 0 Then f = #F_GRASSF
+         If (x = 0) Or (y = 0) Or (x = tw - 1) Or (y = th - 1) Then f = #F_TREE
+         If ((y > th - 3) Or (x < 2)) And (p_R(3) = 0) Then f = #F_TREE
+         If (y = 8) And (x > 1) And (x < tw - 1) Then f = #F_PATH
+         mp[p_Pos(x, y)] = f
+      Next
+   Next
+   For Local i = 0 To 5
+      Local bx = 2 + (i % 3) * 7
+      Local by = 2
+      If i > 2 Then by = 11
+      For Local x = bx To bx + 4
+         mp[p_Pos(x, by)] = #F_ROOF
+         mp[p_Pos(x, by + 1)] = #F_ROOF
+         mp[p_Pos(x, by + 2)] = #F_HOUSE
+      Next
+      mp[p_Pos(bx + 2, by + 2)] = #F_SHOP + i
+      If i < 3
+         For Local y = by + 3 To 7
+            mp[p_Pos(bx + 2, y)] = #F_PATH
+         Next
+      Else
+         For Local y = 9 To by + 3
+            mp[p_Pos(bx - 1, y)] = #F_PATH
+         Next
+         mp[p_Pos(bx, by + 3)] = #F_PATH
+         mp[p_Pos(bx + 1, by + 3)] = #F_PATH
+         mp[p_Pos(bx + 2, by + 3)] = #F_PATH
+      EndIf
+   Next
+   For Local y = 5 To 6
+      For Local x = 13 To 15
+         mp[p_Pos(x, y)] = #F_WATER
+      Next
+   Next
+   mp[p_Pos(tw - 2, 8)] = #F_DOWN
+   For Local i = 0 To th * #MW - 1
+      If mp[i] <> #F_PERM
+         seen[i] = 1
+         litc[i] = 1
+      EndIf
+   Next
+   p.x = tw - 4
+   p.y = 8
+EndFunction
+
+; --------------------------------------------------------------- the mine
+Function p_DigRoom(gx, gy, d)
+   Local w = 5 + p_R(9)
+   Local h = 4 + p_R(7)
+   Local kind = 0
+   Local r = p_R(100)
+   If r < 14 Then kind = 1
+   If (r >= 14) And (r < 28) Then kind = 2
+   If (r >= 28) And (r < 38) Then kind = 3
+   If (r >= 38) And (r < 55) Then kind = 4
+   If kind = 3
+      w = 11
+      h = 9
+   EndIf
+   Local x0 = gx * 16 + 1 + p_R(14 - w)
+   Local y0 = gy * 18 + 2 + p_R(14 - h)
+   Local lit = 0
+   If p_R(24) >= d Then lit = 1
+   For Local y = y0 - 1 To y0 + h
+      For Local x = x0 - 1 To x0 + w
+         Local c = p_Pos(x, y)
+         litc[c] = lit
+         room[c] = 2
+         If (x >= x0) And (x < x0 + w) And (y >= y0) And (y < y0 + h)
+            Local f = #F_FLOOR
+            If kind = 1
+               If ((x - x0) % 3 = 1) And ((y - y0) % 3 = 1) And (x < x0 + w - 1) And (y < y0 + h - 1) Then f = #F_WALL
+            ElseIf kind = 2
+               If (Abs(x - x0 - (w - 1) / 2) > w / 4) And (Abs(y - y0 - (h - 1) / 2) > h / 4) Then f = #F_WALL
+            ElseIf kind = 4
+               Local ex = (x - x0 - (w - 1) / 2) / (w / 2)
+               Local ey = (y - y0 - (h - 1) / 2) / (h / 2)
+               If ex * ex + ey * ey > 1.05 Then f = #F_WALL
+            EndIf
+            mp[c] = f
+            If f = #F_FLOOR Then room[c] = 1
+         EndIf
+      Next
+   Next
+   If kind = 3
+      For Local y = y0 + 2 To y0 + 6
+         For Local x = x0 + 2 To x0 + 8
+            If (x = x0 + 2) Or (x = x0 + 8) Or (y = y0 + 2) Or (y = y0 + 6)
+               mp[p_Pos(x, y)] = #F_WALL
+               room[p_Pos(x, y)] = 3
+            Else
+               room[p_Pos(x, y)] = 4
+            EndIf
+         Next
+      Next
+      Local f = #F_LOCKED
+      If p_R(3) = 0 Then f = #F_SECRET
+      If p_R(2) = 0
+         mp[p_Pos(x0 + 5, y0 + 2)] = f
+      Else
+         mp[p_Pos(x0 + 5, y0 + 6)] = f
+      EndIf
+   EndIf
+   InsertItem(rooms, {x = x0, y = y0, w = w, h = h, kind = kind})
+EndFunction
+
+; a floor cell in the open part of a room
+Function p_RoomSpot(i)
+   Local r = rooms[i]
+   For Local n = 1 To 200
+      Local x = r.x + p_R(r.w)
+      Local y = r.y + p_R(r.h)
+      If (mp[p_Pos(x, y)] = #F_FLOOR) And (room[p_Pos(x, y)] = 1) Then Return(x, y)
+   Next
+   Return(r.x, r.y)
+EndFunction
+
+Function p_Tunnel(a, b)
+   Local x, y = p_RoomSpot(a)
+   Local tx, ty = p_RoomSpot(b)
+   Local horiz = p_R(2)
+   While (x <> tx) Or (y <> ty)
+      If p_R(9) = 0 Then horiz = 1 - horiz
+      If x = tx Then horiz = 0
+      If y = ty Then horiz = 1
+      If horiz = 1
+         If x < tx
+            x = x + 1
+         Else
+            x = x - 1
+         EndIf
+      Else
+         If y < ty
+            y = y + 1
+         Else
+            y = y - 1
+         EndIf
+      EndIf
+      Local c = p_Pos(x, y)
+      If p_Solid(mp[c])
+         If (mp[c] <> #F_LOCKED) And (mp[c] <> #F_SECRET)
+            mp[c] = #F_FLOOR
+            If room[c] = 2 Then InsertItem(gates, c)
+            If room[c] = 0
+               If p_R(90) = 0 Then mp[c] = #F_RUBBLE
+            EndIf
+         EndIf
+      EndIf
+   Wend
+EndFunction
+
+Function p_FreeSpot()
+   For Local n = 1 To 400
+      Local x, y = p_RoomSpot(p_R(ListItems(rooms)))
+      Local c = p_Pos(x, y)
+      If (mp[c] = #F_FLOOR) And (mg[c] = 0) And ((x <> p.x) Or (y <> p.y))
+         If p_ItemAt(x, y) < 0 Then Return(x, y)
+      EndIf
+   Next
+   Return(p_RoomSpot(0))
+EndFunction
+
+Function p_GenMine(d, how)
+   p_ClearGrids(#F_WALL)
+   gates = {}
+   For Local gy = 0 To 2
+      For Local gx = 0 To 5
+         If p_R(100) < 72 Then p_DigRoom(gx, gy, d)
+      Next
+   Next
+   While ListItems(rooms) < 4
+      p_ClearGrids(#F_WALL)
+      p_DigRoom(0, 0, d)
+      p_DigRoom(2, 1, d)
+      p_DigRoom(4, 0, d)
+      p_DigRoom(5, 2, d)
+   Wend
+   Local n = ListItems(rooms)
+   ; shuffle, then join every room to the next so that all can be reached
+   For Local i = n - 1 To 1 Step -1
+      If p_R(3) = 0
+         Local j = p_R(i + 1)
+         Local t = rooms[i]
+         rooms[i] = rooms[j]
+         rooms[j] = t
+      EndIf
+   Next
+   For Local i = 0 To n - 2
+      p_Tunnel(i, i + 1)
+   Next
+   For Local i = 1 To 2 + p_R(3)
+      p_Tunnel(p_R(n), p_R(n))
+   Next
+   ; doors where tunnels meet rooms
+   For Local i = 0 To ListItems(gates) - 1
+      Local c = gates[i]
+      If mp[c] = #F_FLOOR
+         Local h = p_Rock(mp[c - 1]) And p_Rock(mp[c + 1])
+         Local v = p_Rock(mp[c - #MW]) And p_Rock(mp[c + #MW])
+         If h Or v
+            Local r = p_R(100)
+            If r < 30
+               mp[c] = #F_DOOR
+            ElseIf r < 40
+               mp[c] = #F_OPEN
+            ElseIf r < 47
+               mp[c] = #F_SECRET
+            ElseIf r < 54
+               mp[c] = #F_LOCKED
+            EndIf
+         EndIf
+      EndIf
+   Next
+   ; mineral veins
+   For Local i = 1 To 5
+      Local x = 5 + p_R(#MW - 10)
+      Local y = 5 + p_R(#MH - 10)
+      Local ax = p_R(3) - 1
+      Local ay = p_R(3) - 1
+      For Local s = 1 To 70
+         x = x + ax
+         y = y + ay
+         If p_R(4) = 0 Then x = x + p_R(3) - 1
+         If p_R(4) = 0 Then y = y + p_R(3) - 1
+         If p_R(12) = 0
+            ax = p_R(3) - 1
+            ay = p_R(3) - 1
+         EndIf
+         If (x < 1) Or (y < 1) Or (x > #MW - 2) Or (y > #MH - 2) Then Break
+         If mp[p_Pos(x, y)] = #F_WALL
+            mp[p_Pos(x, y)] = #F_VEIN
+            If p_R(14) = 0 Then mp[p_Pos(x, y)] = #F_GVEIN
+         EndIf
+      Next
+   Next
+   For Local x = 0 To #MW - 1
+      mp[x] = #F_PERM
+      mp[p_Pos(x, #MH - 1)] = #F_PERM
+   Next
+   For Local y = 0 To #MH - 1
+      mp[p_Pos(0, y)] = #F_PERM
+      mp[p_Pos(#MW - 1, y)] = #F_PERM
+   Next
+   ; stairs
+   p.x = -1
+   p.y = -1
+   Local x, y = p_FreeSpot()
+   If how = 1
+      mp[p_Pos(x, y)] = #F_UP
+   ElseIf (how = 2) And (d < #BOTTOM)
+      mp[p_Pos(x, y)] = #F_DOWN
+   EndIf
+   p.x = x
+   p.y = y
+   For Local i = 1 To 2 + p_R(2)
+      If d < #BOTTOM
+         Local sx, sy = p_FreeSpot()
+         mp[p_Pos(sx, sy)] = #F_DOWN
+      EndIf
+   Next
+   For Local i = 1 To 2
+      Local sx, sy = p_FreeSpot()
+      mp[p_Pos(sx, sy)] = #F_UP
+   Next
+   ; traps, treasure, tenants
+   For Local i = 1 To 1 + p_R(4) + Int(d / 4)
+      Local sx, sy = p_FreeSpot()
+      Local tr = p_R(5)
+      If (tr = 4) And (d >= #BOTTOM - 1) Then tr = 0
+      mp[p_Pos(sx, sy)] = #F_HIDDEN + tr
+   Next
+   For Local i = 1 To 7 + p_R(5)
+      Local sx, sy = p_FreeSpot()
+      p_DropItem(p_RandomItem(d, 0), sx, sy)
+   Next
+   For Local i = 1 To 4 + p_R(4)
+      Local sx, sy = p_FreeSpot()
+      p_DropItem(p_MakeGold(d), sx, sy)
+   Next
+   For Local i = 0 To n - 1
+      If rooms[i].kind = 3
+         For Local k = 1 To 3
+            Local vx = rooms[i].x + 3 + p_R(5)
+            Local vy = rooms[i].y + 3 + p_R(3)
+            If p_ItemAt(vx, vy) < 0 Then p_DropItem(p_RandomItem(d + 4, 1), vx, vy)
+         Next
+         p_PlaceMon(p_PickMon(d + 2), rooms[i].x + 5, rooms[i].y + 4, 1)
+      EndIf
+   Next
+   For Local i = 1 To 9 + p_R(5) + Int(d / 4)
+      p_SpawnAway(d, 9)
+   Next
+   If (d = #BOTTOM) And (p.won = 0)
+      Local best = p_MonByName("Ummoth, the Unlit")
+      For Local k = 1 To 60
+         Local sx, sy = p_FreeSpot()
+         If p_Dist(sx, sy, p.x, p.y) > 25
+            p_PlaceMon(best, sx, sy, 1)
+            Break
+         EndIf
+         If k = 60 Then p_PlaceMon(best, sx, sy, 1)
+      Next
+   EndIf
+EndFunction
+
+; --------------------------------------------------------------- sight
+Function p_CastLight(row, s1, s2, radius, xx, xy, yx, yy)
+   If s1 < s2 Then Return()
+   Local newstart = 0
+   Local blocked = False
+   For Local i = row To radius
+      Local dx = -i - 1
+      Local dy = -i
+      While dx <= 0
+         dx = dx + 1
+         If dx > 0 Then Break
+         Local x = p.x + dx * xx + dy * xy
+         Local y = p.y + dx * yx + dy * yy
+         Local lsl = (dx - 0.5) / (dy + 0.5)
+         Local rsl = (dx + 0.5) / (dy - 0.5)
+         If s1 < rsl Then Continue
+         If s2 > lsl Then Break
+         If (x < 0) Or (y < 0) Or (x >= #MW) Or (y >= #MH) Then Continue
+         Local c = y * #MW + x
+         ; nothing is seen beyond the edge of the screen
+         If (Abs(x - p.x) <= 11) And (Abs(y - p.y) <= 8)
+            ls[c] = stamp
+            If (i <= p.light) Or (litc[c] = 1)
+               vs[c] = stamp
+               seen[c] = 1
+            EndIf
+         EndIf
+         Local op = p_Opaque(mp[c])
+         If blocked
+            If op
+               newstart = rsl
+            Else
+               blocked = False
+               s1 = newstart
+            EndIf
+         Else
+            If op And (i < radius)
+               blocked = True
+               p_CastLight(i + 1, s1, lsl, radius, xx, xy, yx, yy)
+               newstart = rsl
+            EndIf
+         EndIf
+      Wend
+      If blocked Then Break
+   Next
+EndFunction
+
+Function p_Look()
+   stamp = stamp + 1
+   Local c = p_Pos(p.x, p.y)
+   ls[c] = stamp
+   If p.blind > 0 Then Return()
+   vs[c] = stamp
+   seen[c] = 1
+   Local mult = {{1, 0, 0, 1}, {0, 1, 1, 0}, {0, -1, 1, 0}, {-1, 0, 0, 1}, {-1, 0, 0, -1}, {0, -1, -1, 0}, {0, 1, -1, 0}, {1, 0, 0, -1}}
+   For Local i = 0 To 7
+      p_CastLight(1, 1, 0, 12, mult[i][0], mult[i][1], mult[i][2], mult[i][3])
+   Next
+EndFunction
+
+Function p_Visible(x, y)
+   If vs[y * #MW + x] = stamp Then Return(True)
+   Return(False)
+EndFunction
+
+Function p_InSight(x, y)
+   If ls[y * #MW + x] = stamp Then Return(True)
+   Return(False)
+EndFunction
+
+; --------------------------------------------------------------- finding the way
+; steps from the player outwards, so that creatures can follow round corners
+Function p_FlowMap()
+   fstamp = fstamp + 1
+   Local queue = {p_Pos(p.x, p.y)}
+   fs[queue[0]] = fstamp
+   fd[queue[0]] = 0
+   Local head = 0
+   Local tail = 1
+   While head < tail
+      Local c = queue[head]
+      head = head + 1
+      If fd[c] < 18
+         For Local k = 0 To 7
+            Local q = c + diry[k] * #MW + dirx[k]
+            If (q >= 0) And (q < #MW * #MH)
+               If fs[q] <> fstamp
+                  Local f = mp[q]
+                  If (Not p_Solid(f)) Or (f = #F_DOOR)
+                     fs[q] = fstamp
+                     fd[q] = fd[c] + 1
+                     queue[tail] = q
+                     tail = tail + 1
+                  EndIf
+               EndIf
+            EndIf
+         Next
+      EndIf
+   Wend
+EndFunction
+
+; list of steps {x, y} to a cell the player already knows, empty if there is no way
+Function p_PathTo(tx, ty)
+   Local goal = p_Pos(tx, ty)
+   Local start = p_Pos(p.x, p.y)
+   Local from = {}
+   For Local i = 0 To #MW * #MH - 1
+      from[i] = -1
+   Next
+   Local queue = {start}
+   from[start] = start
+   Local head = 0
+   Local tail = 1
+   While (head < tail) And (from[goal] < 0)
+      Local c = queue[head]
+      head = head + 1
+      For Local j = 0 To 7
+         Local k = 0
+         If j < 4
+            k = j * 2
+         Else
+            k = (j - 4) * 2 + 1
+         EndIf
+         Local q = c + diry[k] * #MW + dirx[k]
+         If (q >= 0) And (q < #MW * #MH)
+            If (from[q] < 0) And (seen[q] = 1)
+               Local f = mp[q]
+               Local ok = (Not p_Solid(f)) Or (f = #F_DOOR) Or (f = #F_LOCKED)
+               If (f >= #F_TRAP) And (f <= #F_TRAP + 4) Then ok = False
+               If (f >= #F_SHOP) And (q <> goal) Then ok = False
+               If ok
+                  from[q] = c
+                  queue[tail] = q
+                  tail = tail + 1
+               EndIf
+            EndIf
+         EndIf
+      Next
+   Wend
+   Local path = {}
+   If from[goal] < 0 Then Return(path)
+   Local back = {}
+   Local c = goal
+   While c <> start
+      InsertItem(back, c)
+      c = from[c]
+   Wend
+   For Local i = ListItems(back) - 1 To 0 Step -1
+      InsertItem(path, {x = back[i] % #MW, y = Int(back[i] / #MW)})
+   Next
+   Return(path)
+EndFunction
+
+; cells between two points, not including the first, stopping at rock
+Function p_Ray(x0, y0, x1, y1, maxlen)
+   Local out = {}
+   Local n = p_Dist(x0, y0, x1, y1)
+   If n = 0 Then Return(out)
+   For Local i = 1 To maxlen
+      Local x = Int(x0 + (x1 - x0) * i / n + 0.5)
+      Local y = Int(y0 + (y1 - y0) * i / n + 0.5)
+      If (x < 1) Or (y < 1) Or (x > #MW - 2) Or (y > #MH - 2) Then Break
+      If p_Opaque(mp[p_Pos(x, y)]) Then Break
+      InsertItem(out, {x = x, y = y})
+   Next
+   Return(out)
+EndFunction

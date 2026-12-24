@@ -1,0 +1,224 @@
+; ==========================================================================
+;  HollyDelve - saved games and the hall of delvers (plain text files)
+; ==========================================================================
+
+; plain numbers of the player that go into a saved game
+savefields = {"folk", "calling", "lv", "xp", "xpp", "hitdie", "hp", "mhp", "mp", "gold", "food", "depth", "maxdepth", "x", "y", "poison", "conf", "blind", "held", "heldsafe", "haste", "hero", "prot", "recall", "kills", "won", "srch", "stealth"}
+
+Function p_DataFile(name)
+   Local dir, ok = GetEnv("SNAP_USER_COMMON")
+   If ok Then Return(FullPath(dir, name))
+   dir, ok = GetEnv("APPDATA")
+   If ok Then Return(FullPath(dir, name))
+   dir, ok = GetEnv("HOME")
+   If ok Then Return(FullPath(dir, "." .. name))
+   Return(name)
+EndFunction
+
+Function p_OpenOut(file)
+   ExitOnError(False)
+   OpenFile(1, file, #MODE_WRITE)
+   Local err = GetLastError()
+   ExitOnError(True)
+   If err = #ERR_NONE Then Return(True)
+   Return(False)
+EndFunction
+
+Function p_WriteNums(arr, n)
+   Local s = ""
+   For Local i = 0 To n - 1
+      s = s .. Int(arr[i])
+      If (i % #MW = #MW - 1) Or (i = n - 1)
+         WriteLine(1, s)
+         s = ""
+      Else
+         s = s .. ","
+      EndIf
+   Next
+EndFunction
+
+Function p_ReadNums(n)
+   Local out = {}
+   Local k = 0
+   While k < n
+      Local parts, cnt = SplitStr(ReadLine(1), ",")
+      For Local i = 0 To cnt - 1
+         Local v = ToNumber(parts[i])
+         out[k] = v
+         k = k + 1
+      Next
+   Wend
+   Return(out)
+EndFunction
+
+Function p_WriteItem(it)
+   p_WriteNums({it.k, it.n, it.th, it.td, it.ac, it.ego, it.id, it.cur, it.ch, it.x, it.y}, 11)
+EndFunction
+
+Function p_ReadItem()
+   Local a = p_ReadNums(11)
+   Return({k = a[0], n = a[1], th = a[2], td = a[3], ac = a[4], ego = a[5], id = a[6], cur = a[7], ch = a[8], x = a[9], y = a[10]})
+EndFunction
+
+Function p_WriteItems(list)
+   WriteLine(1, ListItems(list) .. "")
+   For Local i = 0 To ListItems(list) - 1
+      p_WriteItem(list[i])
+   Next
+EndFunction
+
+Function p_ReadItems()
+   Local out = {}
+   Local n = ToNumber(ReadLine(1))
+   For Local i = 1 To n
+      InsertItem(out, p_ReadItem())
+   Next
+   Return(out)
+EndFunction
+
+Function p_SaveGame()
+   If Not p_OpenOut(p_DataFile("hollydelve.save"))
+      p_Msg("The game could not be saved here.", #COL_BAD)
+      Return(False)
+   EndIf
+   WriteLine(1, "HOLLYDELVE 1")
+   WriteLine(1, p.name)
+   Local a = {}
+   For Local i = 0 To ListItems(savefields) - 1
+      a[i] = p[savefields[i]]
+   Next
+   p_WriteNums(a, ListItems(savefields))
+   p_WriteNums(p.stat, 5)
+   WriteLine(1, turn .. "")
+   p_WriteNums(known, ListItems(kinds))
+   p_WriteNums(look, ListItems(kinds))
+   p_WriteNums(dead, ListItems(mons))
+   p_WriteItems(pack)
+   For Local i = 0 To #SLOTS - 1
+      p_WriteItem(worn[i])
+   Next
+   For Local i = 0 To 5
+      p_WriteItems(stock[i])
+   Next
+   Local cells = #MW * #MH
+   p_WriteNums(mp, cells)
+   p_WriteNums(seen, cells)
+   p_WriteNums(litc, cells)
+   p_WriteNums(room, cells)
+   p_WriteItems(fl)
+   WriteLine(1, ListItems(rooms) .. "")
+   For Local i = 0 To ListItems(rooms) - 1
+      p_WriteNums({rooms[i].x, rooms[i].y, rooms[i].w, rooms[i].h, rooms[i].kind}, 5)
+   Next
+   p_Bury()
+   WriteLine(1, ListItems(ml) .. "")
+   For Local i = 0 To ListItems(ml) - 1
+      Local m = ml[i]
+      p_WriteNums({m.t, m.x, m.y, m.hp, m.mhp, m.en, m.slp, m.conf, m.fear, m.gold}, 10)
+   Next
+   CloseFile(1)
+   Return(True)
+EndFunction
+
+Function p_HaveSave()
+   Return(Exists(p_DataFile("hollydelve.save")))
+EndFunction
+
+Function p_LoadGame()
+   OpenFile(1, p_DataFile("hollydelve.save"), #MODE_READ)
+   If ReadLine(1) <> "HOLLYDELVE 1"
+      CloseFile(1)
+      Return(False)
+   EndIf
+   p_NewPlayer()
+   p.name = ReadLine(1)
+   Local a = p_ReadNums(ListItems(savefields))
+   For Local i = 0 To ListItems(savefields) - 1
+      p[savefields[i]] = a[i]
+   Next
+   p.stat = p_ReadNums(5)
+   turn = ToNumber(ReadLine(1))
+   known = p_ReadNums(ListItems(kinds))
+   look = p_ReadNums(ListItems(kinds))
+   dead = p_ReadNums(ListItems(mons))
+   pack = p_ReadItems()
+   For Local i = 0 To #SLOTS - 1
+      worn[i] = p_ReadItem()
+   Next
+   stock = {}
+   For Local i = 0 To 5
+      InsertItem(stock, p_ReadItems())
+   Next
+   Local cells = #MW * #MH
+   p_ClearGrids(0)
+   mp = p_ReadNums(cells)
+   seen = p_ReadNums(cells)
+   litc = p_ReadNums(cells)
+   room = p_ReadNums(cells)
+   fl = p_ReadItems()
+   Local n = ToNumber(ReadLine(1))
+   For Local i = 1 To n
+      Local r = p_ReadNums(5)
+      InsertItem(rooms, {x = r[0], y = r[1], w = r[2], h = r[3], kind = r[4]})
+   Next
+   n = ToNumber(ReadLine(1))
+   For Local i = 1 To n
+      Local m = p_ReadNums(10)
+      InsertItem(ml, {t = m[0], x = m[1], y = m[2], hp = m[3], mhp = m[4], en = m[5], slp = m[6], conf = m[7], fear = m[8], known = 0, gold = m[9]})
+      mg[p_Pos(m[1], m[2])] = ListItems(ml)
+   Next
+   CloseFile(1)
+   p_Recalc()
+   p_Look()
+   p_Notice()
+   p_Msg("You pick up your lamp again. Welcome back, " .. p.name .. ".", #COL_GOLD)
+   Return(True)
+EndFunction
+
+; ------------------------------------------------------- hall of delvers
+Function p_ReadScores()
+   Local out = {}
+   Local file = p_DataFile("hollydelve.scores")
+   If Not Exists(file) Then Return(out)
+   OpenFile(1, file, #MODE_READ)
+   While Not Eof(1)
+      Local parts, cnt = SplitStr(ReadLine(1), "|")
+      If cnt = 2
+         Local v = ToNumber(parts[0])
+         InsertItem(out, {v = v, s = parts[1]})
+      EndIf
+   Wend
+   CloseFile(1)
+   Return(out)
+EndFunction
+
+Function p_Score()
+   Return(Int(p.xp) + p.gold + p.maxdepth * 200 + p.won * 10000)
+EndFunction
+
+Function p_AddScore(how)
+   Local list = p_ReadScores()
+   Local v = p_Score()
+   Local at = 0
+   While at < ListItems(list)
+      If list[at].v < v Then Break
+      at = at + 1
+   Wend
+   InsertItem(list, {v = v, s = p.name .. ", level " .. p.lv .. " " .. folk[p.folk].name .. " " .. calling[p.calling].name .. ", " .. how}, at)
+   If p_OpenOut(p_DataFile("hollydelve.scores"))
+      For Local i = 0 To p_Clamp(ListItems(list), 0, 20) - 1
+         WriteLine(1, list[i].v .. "|" .. list[i].s)
+      Next
+      CloseFile(1)
+   EndIf
+EndFunction
+
+Function p_Hall()
+   Local list = p_ReadScores()
+   Local lines = {}
+   For Local i = 0 To ListItems(list) - 1
+      InsertItem(lines, {s = (i + 1) .. ".   " .. list[i].v .. "   " .. list[i].s, c = #COL_TEXT})
+   Next
+   If ListItems(lines) = 0 Then InsertItem(lines, {s = "Nobody yet. The first page is yours.", c = #COL_DIM})
+   p_Page("Hall of delvers", lines, 0)
+EndFunction

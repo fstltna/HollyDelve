@@ -1,0 +1,1040 @@
+; ==========================================================================
+;  HollyDelve - the delver: turns, fighting, effects, magic, using things
+; ==========================================================================
+
+Function p_XPNeed(lv)
+   Return(Int(10 * lv ^ 2.2 * p.xpp / 100))
+EndFunction
+
+Function p_GainXP(v)
+   p.xp = p.xp + v
+   While (p.lv < #MAXLEVEL) And (p.xp >= p_XPNeed(p.lv))
+      p.lv = p.lv + 1
+      Local up = 1 + p_R(p.hitdie) + Int(p.hitdie / 3) + p_Mod(4)
+      If up < 1 Then up = 1
+      p.mhp = p.mhp + up
+      p.hp = p.hp + up
+      p_Msg("You reach level " .. p.lv .. "!", #COL_GOLD)
+      If p.lv % 5 = 0
+         Local s = p_R(5)
+         p.stat[s] = p.stat[s] + 1
+         p_Msg("Your " .. statname[s] .. " grows.", #COL_GOLD)
+      EndIf
+      Local cl = calling[p.calling]
+      Local list = spells[cl.realm]
+      For Local i = 0 To ListItems(list) - 1
+         If list[i].lv + cl.mlag = p.lv Then p_Msg("You learn the spell " .. list[i].name .. "!", #COL_GOLD)
+      Next
+      p_Recalc()
+   Wend
+EndFunction
+
+Function p_HurtPlayer(dam, who)
+   If p.hp <= 0 Then Return()
+   p.hp = p.hp - Int(dam)
+   disturb = 1
+   If p.hp <= 0
+      p.hp = 0
+      p.killer = who
+      p_Msg("You die...", #COL_BAD)
+   ElseIf p.hp < p.mhp / 4
+      p_Msg("*** You are badly hurt! ***", #COL_BAD)
+   EndIf
+EndFunction
+
+Function p_Afflict(what, n)
+   disturb = 1
+   If what = "poison"
+      If p.nopoison = 1 Then Return()
+      If p.poison = 0 Then p_Msg("You feel sick.", #COL_BAD)
+      p.poison = p.poison + n
+   ElseIf what = "conf"
+      If p.conf = 0 Then p_Msg("The world turns sideways.", #COL_BAD)
+      p.conf = p_Clamp(p.conf + n, 0, 12)
+   ElseIf what = "blind"
+      If p.blind = 0 Then p_Msg("Everything goes dark!", #COL_BAD)
+      p.blind = p_Clamp(p.blind + n, 0, 15)
+   ElseIf what = "held"
+      If p.freeact = 1
+         p_Msg("Your limbs lock for a moment, then loosen.", #COL_TEXT)
+      ElseIf (p.held = 0) And (p.heldsafe = 0)
+         p_Msg("You cannot move!", #COL_BAD)
+         p.held = n
+         p.heldsafe = n + 4
+      EndIf
+   EndIf
+EndFunction
+
+; ------------------------------------------------------- one turn of the world
+Function p_EndTurn()
+   turn = turn + 1
+   If p.depth > 0
+      p_Look()
+      p_MonstersTurn()
+      p_Bury()
+   EndIf
+   If p.hp <= 0 Then Return()
+   ; conditions wear off
+   If p.poison > 0
+      p.poison = p.poison - 1
+      p_HurtPlayer(1 + Int(p.poison / 12), "poison")
+      If (p.poison = 0) And (p.hp > 0) Then p_Msg("The sickness passes.", #COL_GOOD)
+      If p.hp <= 0 Then Return()
+   EndIf
+   If p.conf > 0
+      p.conf = p.conf - 1
+      If p.conf = 0 Then p_Msg("Your head clears.", #COL_GOOD)
+   EndIf
+   If p.blind > 0
+      p.blind = p.blind - 1
+      If p.blind = 0 Then p_Msg("You can see again.", #COL_GOOD)
+   EndIf
+   If p.heldsafe > 0 Then p.heldsafe = p.heldsafe - 1
+   If p.haste > 0
+      p.haste = p.haste - 1
+      If p.haste = 0 Then p_Msg("Your legs slow down.", #COL_TEXT)
+   EndIf
+   If p.hero > 0
+      p.hero = p.hero - 1
+      If p.hero = 0 Then p_Msg("Your courage settles.", #COL_TEXT)
+   EndIf
+   If p.prot > 0
+      p.prot = p.prot - 1
+      If p.prot = 0 Then p_Msg("The shelter fades.", #COL_TEXT)
+   EndIf
+   ; stomach
+   Local eat = 1
+   If p.regen = 1 Then eat = 2
+   If (p.slowfood = 1) And (turn % 2 = 0) Then eat = 0
+   If p.depth = 0 Then eat = 0
+   Local was = p.food
+   p.food = p.food - eat
+   If (p.food < 1200) And (was >= 1200)
+      p_Msg("You are getting hungry.", #COL_WARN)
+      disturb = 1
+   EndIf
+   If (p.food < 400) And (was >= 400)
+      p_Msg("You are weak with hunger!", #COL_BAD)
+      disturb = 1
+   EndIf
+   If p.food < 0
+      p.food = 0
+      p_HurtPlayer(1, "starvation")
+      If p.hp <= 0 Then Return()
+   EndIf
+   ; light
+   If (p.depth > 0) And (worn[#C_LIGHT].n > 0)
+      Local lamp = worn[#C_LIGHT]
+      If (kinds[lamp.k].b > 0) And (lamp.ch > 0)
+         lamp.ch = lamp.ch - 1
+         If (lamp.ch = 150) Or (lamp.ch = 50)
+            p_Msg("Your light is growing faint.", #COL_WARN)
+            disturb = 1
+         EndIf
+         If lamp.ch = 0
+            p_Msg("Your light has gone out!", #COL_BAD)
+            disturb = 1
+         EndIf
+      EndIf
+   EndIf
+   ; healing
+   If p.poison = 0
+      Local rate = 0.03 + p.mhp / 900 + p_Clamp(p_Mod(4), 0, 9) * 0.01
+      If p.resting > 0 Then rate = rate * 2.5
+      If p.regen = 1 Then rate = rate * 2
+      If p.food < 400 Then rate = rate / 3
+      p.hpf = p.hpf + rate
+      If p.hpf >= 1
+         p.hp = p.hp + Int(p.hpf)
+         p.hpf = p.hpf - Int(p.hpf)
+      EndIf
+   EndIf
+   If p.hp > p.mhp Then p.hp = p.mhp
+   If p.mmp > 0
+      Local rate = 0.03 + p.mmp / 260
+      If p.resting > 0 Then rate = rate * 2.5
+      p.mpf = p.mpf + rate
+      If p.mpf >= 1
+         p.mp = p.mp + Int(p.mpf)
+         p.mpf = p.mpf - Int(p.mpf)
+      EndIf
+      If p.mp > p.mmp Then p.mp = p.mmp
+   EndIf
+   p_Recalc()
+   ; the bell
+   If p.recall > 0
+      p.recall = p.recall - 1
+      If p.recall = 0
+         p_Msg("A distant bell rings, and the ground lets go of you.", #COL_GOLD)
+         If p.depth > 0
+            p_Travel(0, 0)
+         Else
+            p_Travel(p_Clamp(p.maxdepth, 1, #BOTTOM), 0)
+         EndIf
+         Return()
+      EndIf
+   EndIf
+   If (p.depth > 0) And (p_R(340) = 0) And (ListItems(ml) < 60) Then p_SpawnAway(p.depth, 14)
+   ; notice things nearby
+   If (p.depth > 0) And (p.blind = 0) And (p_R(100) < p.srch) Then p_SearchHere()
+   p_Look()
+   p_Notice()
+   If p.held > 0
+      p.held = p.held - 1
+      p_Redraw()
+      p_Pause(6)
+      If p.held = 0 Then p_Msg("You can move again.", #COL_GOOD)
+      p_EndTurn()
+   EndIf
+EndFunction
+
+; stop running or resting when something new comes into view
+Function p_Notice()
+   Local n = 0
+   For Local i = 0 To ListItems(ml) - 1
+      Local m = ml[i]
+      If (m.hp > 0) And p_MonShown(m)
+         If (m.slp = 0) Or (p_Dist(m.x, m.y, p.x, p.y) < 3) Then n = n + 1
+      EndIf
+   Next
+   If n > shown Then disturb = 1
+   shown = n
+EndFunction
+
+Function p_SearchHere()
+   Local found = False
+   For Local dy = -1 To 1
+      For Local dx = -1 To 1
+         Local x = p.x + dx
+         Local y = p.y + dy
+         If (x >= 0) And (y >= 0) And (x < #MW) And (y < #MH)
+            Local c = p_Pos(x, y)
+            If mp[c] = #F_SECRET
+               mp[c] = #F_LOCKED
+               p_Msg("You find a hidden door!", #COL_GOLD)
+               found = True
+            ElseIf (mp[c] >= #F_HIDDEN) And (mp[c] <= #F_HIDDEN + 4)
+               mp[c] = mp[c] - 10
+               p_Msg("You find a trap!", #COL_GOLD)
+               found = True
+            EndIf
+         EndIf
+      Next
+   Next
+   If found Then disturb = 1
+   Return(found)
+EndFunction
+
+Function p_Travel(d, how)
+   p.depth = d
+   If d > p.maxdepth Then p.maxdepth = d
+   shown = 0
+   disturb = 1
+   p.held = 0
+   If d = 0
+      p_GenTown()
+      p_Restock()
+      p_Msg("The evening air of Candlewick smells of bread and chimney smoke.", #COL_TEXT)
+   Else
+      p_GenMine(d, how)
+      If (d = #BOTTOM) And (p.won = 0)
+         p_Msg("The dark here is thick enough to lean on. Something breathes.", #COL_WARN)
+      Else
+         p_Msg("Level " .. d .. ", " .. d * 50 .. " feet below the chapel.", #COL_TEXT)
+      EndIf
+   EndIf
+   p_Recalc()
+   p_Look()
+   p_Notice()
+   p_SaveGame()
+EndFunction
+
+; ------------------------------------------------------- moving and fighting
+Function p_Strike(m)
+   Local t = mons[m.t]
+   Local w = worn[#C_WEAPON]
+   For Local b = 1 To p.blows
+      If m.hp > 0
+         Local r = p_R(100)
+         Local hit = False
+         Local crit = False
+         If r < 5
+            hit = True
+         ElseIf r < 95
+            If p_R(p.mel) >= t.ac * 0.7 Then hit = True
+         EndIf
+         If m.slp > 0
+            hit = True
+            crit = True
+         EndIf
+         If p_R(100) < 4 + Int(p.lv / 3) Then crit = True
+         If Not hit
+            p_Msg("You miss " .. p_Lower(p_MonName(m)) .. ".", #COL_DIM)
+         Else
+            Local dam = p_Dice(1, 3)
+            Local kind = ""
+            If w.n > 0
+               dam = p_Dice(kinds[w.k].a, kinds[w.k].b)
+               If w.ego = 1
+                  If t.ff = 0 Then dam = dam + p_Dice(2, 6)
+               ElseIf w.ego = 2
+                  If t.fc = 0 Then dam = dam + p_Dice(2, 6)
+               ElseIf w.ego = 3
+                  If t.fu = 1 Then dam = dam * 2
+               EndIf
+            EndIf
+            dam = dam + p.tdam
+            If p.hero > 0 Then dam = dam + 2
+            If crit Then dam = Int(dam * 1.8) + 2
+            If dam < 1 Then dam = 1
+            Local word = "You hit "
+            If crit Then word = "A fine blow! You hit "
+            p_Msg(word .. p_Lower(p_MonName(m)) .. " for " .. dam .. ".", #COL_TEXT)
+            p_HurtMon(m, dam, kind)
+         EndIf
+      EndIf
+   Next
+EndFunction
+
+; "The Knocker" -> "the Knocker", but names keep their capitals
+Function p_Lower(s)
+   If (LeftStr(s, 4) = "The ") Or (s = "Something") Then Return(LowerStr(LeftStr(s, 1)) .. MidStr(s, 1, StrLen(s) - 1))
+   Return(s)
+EndFunction
+
+; tries to move; returns True if a turn was used
+Function p_Step(dx, dy)
+   If p.conf > 0
+      If p_R(100) < 55
+         Local k = p_R(8)
+         dx = dirx[k]
+         dy = diry[k]
+      EndIf
+   EndIf
+   Local x = p.x + dx
+   Local y = p.y + dy
+   If (x < 0) Or (y < 0) Or (x >= #MW) Or (y >= #MH) Then Return(False)
+   Local c = p_Pos(x, y)
+   If mg[c] > 0
+      p_Strike(ml[mg[c] - 1])
+      disturb = 1
+      Return(True)
+   EndIf
+   Local f = mp[c]
+   If f = #F_DOOR
+      mp[c] = #F_OPEN
+      disturb = 1
+      Return(True)
+   ElseIf f = #F_LOCKED
+      disturb = 1
+      If p_R(100) < 30 + p_Mod(3) * 5 + p_Mod(0) * 4 + p.lv * 2
+         p_Msg("The lock gives way.", #COL_GOOD)
+         mp[c] = #F_OPEN
+         p_GainXP(1)
+      Else
+         p_Msg("The door is locked. You work at it.", #COL_DIM)
+      EndIf
+      Return(True)
+   ElseIf f = #F_RUBBLE
+      p_Dig(x, y)
+      Return(True)
+   ElseIf p_Solid(f)
+      If seen[c] = 0
+         seen[c] = 1
+         Return(False)
+      EndIf
+      ; a pick in hand digs without being asked
+      If (p.conf = 0) And (worn[#C_WEAPON].n > 0) And (f <> #F_PERM) And (p.depth > 0) And (runmode = 0)
+         If kinds[worn[#C_WEAPON].k].c >= 3
+            p_Dig(x, y)
+            Return(True)
+         EndIf
+      EndIf
+      Return(False)
+   EndIf
+   p.x = x
+   p.y = y
+   If f >= #F_SHOP
+      p_Look()
+      p_Shop(f - #F_SHOP)
+      disturb = 1
+      Return(True)
+   EndIf
+   If (f >= #F_HIDDEN) And (f <= #F_HIDDEN + 4)
+      mp[c] = f - 10
+      p_SpringTrap(f - #F_HIDDEN)
+      Return(True)
+   ElseIf (f >= #F_TRAP) And (f <= #F_TRAP + 4)
+      If p_R(100) < 25 + p_Mod(3) * 6
+         p_Msg("You edge past the trap.", #COL_TEXT)
+      Else
+         p_SpringTrap(f - #F_TRAP)
+      EndIf
+      Return(True)
+   EndIf
+   p_PickUp()
+   Return(True)
+EndFunction
+
+Function p_PickUp()
+   Local i = p_ItemAt(p.x, p.y)
+   If i < 0 Then Return()
+   Local it = fl[i]
+   disturb = 1
+   If kinds[it.k].cat = #C_GOLD
+      p.gold = p.gold + it.n
+      p_Msg("You pick up " .. it.n .. " gold.", #COL_GOLD)
+      RemoveItem(fl, i)
+   ElseIf p_Give(it)
+      p_Msg("You pick up " .. p_ItemName(it) .. ".", #COL_TEXT)
+      RemoveItem(fl, i)
+      p_Recalc()
+   Else
+      p_Msg("You see " .. p_ItemName(it) .. ", but your pack is full.", #COL_WARN)
+   EndIf
+EndFunction
+
+Function p_SpringTrap(k)
+   disturb = 1
+   If k = 0
+      p_Msg("You fall into a pit!", #COL_BAD)
+      p_HurtPlayer(p_Dice(2, 5) + Int(p.depth / 2), "a pit")
+   ElseIf k = 1
+      p_Msg("A dart flies out of the wall!", #COL_BAD)
+      p_HurtPlayer(p_Dice(1, 6) + Int(p.depth / 3), "a dart")
+      If p.hp > 0 Then p_Afflict("poison", 5 + p_R(8))
+   ElseIf k = 2
+      p_Msg("Green vapour hisses up around you.", #COL_BAD)
+      If p_R(2) = 0
+         p_Afflict("poison", 6 + p_R(8))
+      Else
+         p_Afflict("conf", 4 + p_R(6))
+      EndIf
+   ElseIf k = 3
+      p_Msg("The rune flares. The room is suddenly elsewhere.", #COL_WARN)
+      p_Teleport(60)
+   ElseIf k = 4
+      If p.depth < #BOTTOM
+         p_Msg("The floor drops away!", #COL_BAD)
+         p_HurtPlayer(p_Dice(2, 6), "a long fall")
+         If p.hp > 0 Then p_Travel(p.depth + 1, 0)
+      EndIf
+   EndIf
+EndFunction
+
+Function p_Teleport(range)
+   For Local n = 1 To 600
+      Local x = p.x + p_R(range * 2 + 1) - range
+      Local y = p.y + p_R(range * 2 + 1) - range
+      If (x > 0) And (y > 0) And (x < #MW - 1) And (y < #MH - 1)
+         If (mp[p_Pos(x, y)] = #F_FLOOR) And (mg[p_Pos(x, y)] = 0)
+            If (range < 15) Or (p_Dist(x, y, p.x, p.y) > 12) Or (n > 300)
+               p.x = x
+               p.y = y
+               disturb = 1
+               p_Look()
+               Return()
+            EndIf
+         EndIf
+      EndIf
+   Next
+EndFunction
+
+Function p_Dig(x, y)
+   Local c = p_Pos(x, y)
+   Local f = mp[c]
+   If (x < 1) Or (y < 1) Or (x > #MW - 2) Or (y > #MH - 2) Or (f = #F_PERM) Or (p.depth = 0)
+      p_Msg("That will never give way.", #COL_TEXT)
+      Return()
+   EndIf
+   Local hard = 1100
+   If f = #F_RUBBLE Then hard = 160
+   If (f = #F_VEIN) Or (f = #F_GVEIN) Then hard = 420
+   If (f = #F_DOOR) Or (f = #F_LOCKED) Then hard = 300
+   If Not p_Solid(f)
+      p_Msg("There is nothing to dig there.", #COL_DIM)
+      Return()
+   EndIf
+   If (f <> #F_RUBBLE) And (p.dig < 25) And (worn[#C_WEAPON].n = 0)
+      p_Msg("You would need a tool for that.", #COL_TEXT)
+      Return()
+   EndIf
+   If p_R(hard) < p.dig
+      mp[c] = #F_FLOOR
+      seen[c] = 1
+      p_Msg("You break through.", #COL_GOOD)
+      If f = #F_GVEIN
+         p_Msg("Something glitters in the spoil!", #COL_GOLD)
+         If p_R(4) = 0
+            Local gem = "Cave Garnet"
+            If p.depth > 9 Then gem = "Deep Emerald"
+            p_DropItem(p_NewItem(p_KindByName(gem), 1), x, y)
+         Else
+            p_DropItem(p_NewItem(p_KindByName("gold"), 30 + p.depth * (12 + p_R(14))), x, y)
+         EndIf
+      ElseIf (f = #F_RUBBLE) And (p_R(8) = 0)
+         p_DropItem(p_RandomItem(p.depth, 0), x, y)
+      EndIf
+   ElseIf runmode = 0
+      p_Msg("You dig, and the rock takes note.", #COL_DIM)
+   EndIf
+EndFunction
+
+; ------------------------------------------------------- missiles and magic
+Function p_BoltMon(ray)
+   For Local i = 0 To ListItems(ray) - 1
+      Local c = p_Pos(ray[i].x, ray[i].y)
+      If mg[c] > 0 Then Return(mg[c] - 1)
+   Next
+   Return(-1)
+EndFunction
+
+; needs a target; returns True if a turn was used
+Function p_Fire()
+   Local b = worn[#C_BOW]
+   If b.n = 0
+      p_Msg("You have no bow or sling ready.", #COL_WARN)
+      Return(False)
+   EndIf
+   Local want = kinds[b.k].b
+   Local slot = -1
+   For Local i = 0 To ListItems(pack) - 1
+      If (kinds[pack[i].k].cat = #C_AMMO) And (kinds[pack[i].k].c = want) Then slot = i
+   Next
+   If slot < 0
+      p_Msg("You have nothing to shoot with it.", #COL_WARN)
+      Return(False)
+   EndIf
+   Local tx, ty = p_Target()
+   If tx < 0 Then Return(False)
+   Local shots = 1
+   If p.calling = 4 Then shots = 2
+   For Local s = 1 To shots
+      If (slot >= 0) And (slot < ListItems(pack))
+         Local am = p_CopyItem(pack[slot], 1)
+         If kinds[am.k].cat = #C_AMMO
+            p_TakeOne(slot)
+            Local ray = p_Ray(p.x, p.y, tx, ty, 12)
+            Local lx = p.x
+            Local ly = p.y
+            Local hit = -1
+            For Local i = 0 To ListItems(ray) - 1
+               lx = ray[i].x
+               ly = ray[i].y
+               Local mi = mg[p_Pos(lx, ly)] - 1
+               If mi >= 0
+                  Local m = ml[mi]
+                  Local sk = p.shoot + (b.th + am.th) * 3 - i * 2
+                  If (p_R(sk) >= mons[m.t].ac * 0.7) Or (p_R(100) < 5)
+                     hit = mi
+                     Break
+                  EndIf
+               EndIf
+            Next
+            p_Shoot(p.x, p.y, lx, ly, kinds[am.k].tile)
+            If hit >= 0
+               Local m = ml[hit]
+               Local dam = (p_Dice(kinds[am.k].a, kinds[am.k].b) + am.td + b.td) * kinds[b.k].a
+               If m.slp > 0 Then dam = Int(dam * 1.5)
+               If dam < 1 Then dam = 1
+               p_Msg("Your shot hits " .. p_Lower(p_MonName(m)) .. " for " .. dam .. ".", #COL_TEXT)
+               p_HurtMon(m, dam, "")
+               If p_R(100) < 60 Then p_DropItem(am, lx, ly)
+            Else
+               p_Msg("Your shot goes wide.", #COL_DIM)
+               If p_R(100) < 85 Then p_DropItem(am, lx, ly)
+            EndIf
+         EndIf
+      EndIf
+   Next
+   Return(True)
+EndFunction
+
+; carries out a bolt or ball effect at a target; returns False if the player backed out
+Function p_CastAt(eff, pw)
+   Local tx, ty = p_Target()
+   If tx < 0 Then Return(False)
+   Local kind = "magic"
+   Local tile = #T_FX_MAGIC
+   If (eff = "bolt_cold") Or (eff = "ball_cold")
+      kind = "cold"
+      tile = #T_FX_COLD
+   ElseIf (eff = "bolt_fire") Or (eff = "ball_fire")
+      kind = "fire"
+      tile = #T_FX_FIRE
+   ElseIf eff = "bolt_light"
+      kind = "light"
+      tile = #T_FX_BOLT
+   EndIf
+   Local ray = p_Ray(p.x, p.y, tx, ty, 14)
+   Local lx = p.x
+   Local ly = p.y
+   Local hit = -1
+   For Local i = 0 To ListItems(ray) - 1
+      lx = ray[i].x
+      ly = ray[i].y
+      If mg[p_Pos(lx, ly)] > 0
+         hit = mg[p_Pos(lx, ly)] - 1
+         Break
+      EndIf
+   Next
+   p_Shoot(p.x, p.y, lx, ly, tile)
+   If LeftStr(eff, 4) = "ball"
+      p_Blast(lx, ly, tile)
+      For Local i = 0 To ListItems(ml) - 1
+         Local m = ml[i]
+         Local d = p_Dist(m.x, m.y, lx, ly)
+         If (m.hp > 0) And (d <= 2)
+            If ListItems(p_Ray(lx, ly, m.x, m.y, d)) = d
+               Local dam = Int((pw + p_R(p.lv)) / (1 + d * 0.5))
+               p_Msg(p_MonName(m) .. " is caught for " .. dam .. ".", #COL_TEXT)
+               p_HurtMon(m, dam, kind)
+            EndIf
+         EndIf
+      Next
+      Return(True)
+   EndIf
+   If hit < 0
+      p_Msg("The magic splashes against the rock.", #COL_DIM)
+      Return(True)
+   EndIf
+   Local m = ml[hit]
+   If eff = "bolt_sleep"
+      p_Hush(m)
+   Else
+      Local dam = Int(pw * (75 + p_R(51)) / 100) + p_R(p.lv)
+      p_Msg("It strikes " .. p_Lower(p_MonName(m)) .. " for " .. dam .. ".", #COL_TEXT)
+      p_HurtMon(m, dam, kind)
+   EndIf
+   Return(True)
+EndFunction
+
+Function p_Hush(m)
+   Local t = mons[m.t]
+   If (t.fi = 1) Or (t.fn = 1) Or (p_R(t.lv + 10) > p.lv + 8)
+      p_Msg(p_MonName(m) .. " shrugs it off.", #COL_TEXT)
+   Else
+      m.slp = 40 + p_R(40)
+      p_Msg(p_MonName(m) .. " falls asleep.", #COL_GOOD)
+   EndIf
+EndFunction
+
+; every other effect. first result: did a turn pass?  second: was it obvious what it did?
+Function p_Effect(eff, pw)
+   If (LeftStr(eff, 4) = "bolt") Or (LeftStr(eff, 4) = "ball")
+      Local ok = p_CastAt(eff, pw)
+      Return(ok, ok)
+   EndIf
+   If eff = "heal"
+      p.hp = p_Clamp(p.hp + pw, 0, p.mhp)
+      If pw >= 20
+         p.blind = 0
+         p.conf = 0
+      EndIf
+      p_Msg("You feel better.", #COL_GOOD)
+   ElseIf eff = "healall"
+      p.hp = p_Clamp(p.hp + pw, 0, p.mhp)
+      p.poison = 0
+      p.blind = 0
+      p.conf = 0
+      p_Msg("You feel entirely well.", #COL_GOOD)
+   ElseIf eff = "cure"
+      p.poison = 0
+      p.blind = 0
+      p.conf = 0
+      p_Msg("You feel clean and clear.", #COL_GOOD)
+   ElseIf eff = "mana"
+      If p.mmp = 0
+         p_Msg("Your ears pop.", #COL_TEXT)
+         Return(True, False)
+      EndIf
+      p.mp = p_Clamp(p.mp + pw, 0, p.mmp)
+      p_Msg("Your mind fills like a lung.", #COL_GOOD)
+   ElseIf eff = "haste"
+      p.haste = p.haste + pw + p_R(10)
+      p_Msg("The world slows down around you.", #COL_GOOD)
+   ElseIf eff = "hero"
+      p.hero = p.hero + pw
+      p.hp = p_Clamp(p.hp + 10, 0, p.mhp)
+      p_Msg("You feel bold.", #COL_GOOD)
+   ElseIf eff = "protect"
+      p.prot = p.prot + pw
+      p_Msg("The air hardens around you.", #COL_GOOD)
+   ElseIf (LeftStr(eff, 4) = "gain") And (eff <> "gainxp")
+      p.stat[pw] = p.stat[pw] + 1
+      p_Msg("Your " .. statname[pw] .. " grows!", #COL_GOLD)
+   ElseIf eff = "gainxp"
+      p_Msg("You remember a life of delving that was not yours.", #COL_GOLD)
+      p_GainXP(100 + p.xp / 4)
+   ElseIf eff = "poison"
+      p_Afflict("poison", pw)
+   ElseIf eff = "confuse"
+      p_Afflict("conf", pw)
+   ElseIf eff = "doze"
+      p_Msg("Your eyelids are very heavy.", #COL_BAD)
+      p_Afflict("held", pw)
+   ElseIf eff = "light"
+      p_LightRoom()
+      If worn[#C_LIGHT].n > 0
+         If kinds[worn[#C_LIGHT].k].b > 0 Then worn[#C_LIGHT].ch = p_Clamp(worn[#C_LIGHT].ch + pw, 0, kinds[worn[#C_LIGHT].k].b)
+      EndIf
+      p_Msg("Light spills out around you.", #COL_GOOD)
+   ElseIf eff = "identify"
+      Return(p_Identify(), True)
+   ElseIf eff = "recall"
+      If p.recall > 0
+         p.recall = 0
+         p_Msg("The ringing in the air dies away.", #COL_TEXT)
+      Else
+         p.recall = 15 + p_R(15)
+         p_Msg("Far off, a bell begins to swing.", #COL_GOLD)
+      EndIf
+   ElseIf eff = "blink"
+      p_Teleport(pw)
+   ElseIf eff = "teleport"
+      p_Teleport(60)
+   ElseIf eff = "mapping"
+      For Local y = p_Clamp(p.y - 16, 1, #MH) To p_Clamp(p.y + 16, 0, #MH - 2)
+         For Local x = p_Clamp(p.x - 30, 1, #MW) To p_Clamp(p.x + 30, 0, #MW - 2)
+            If Not p_Rock(mp[p_Pos(x, y)])
+               For Local k = 0 To 7
+                  seen[p_Pos(x + dirx[k], y + diry[k])] = 1
+               Next
+               seen[p_Pos(x, y)] = 1
+            EndIf
+         Next
+      Next
+      p_Msg("A map draws itself behind your eyes.", #COL_GOOD)
+   ElseIf eff = "detgold"
+      Local n = 0
+      For Local i = 0 To ListItems(fl) - 1
+         If p_Dist(fl[i].x, fl[i].y, p.x, p.y) < 30
+            seen[p_Pos(fl[i].x, fl[i].y)] = 1
+            n = n + 1
+         EndIf
+      Next
+      If n = 0
+         p_Msg("Your nose itches, briefly.", #COL_TEXT)
+         Return(True, False)
+      EndIf
+      p_Msg("You can smell treasure.", #COL_GOOD)
+   ElseIf eff = "detmon"
+      Local n = 0
+      For Local i = 0 To ListItems(ml) - 1
+         If p_Dist(ml[i].x, ml[i].y, p.x, p.y) < 26
+            ml[i].known = turn + 6
+            n = n + 1
+         EndIf
+      Next
+      If n = 0
+         p_Msg("Nothing lives nearby.", #COL_TEXT)
+      Else
+         p_Msg("You sense company.", #COL_GOOD)
+      EndIf
+   ElseIf eff = "detdoor"
+      For Local y = p_Clamp(p.y - 14, 1, #MH) To p_Clamp(p.y + 14, 0, #MH - 2)
+         For Local x = p_Clamp(p.x - 24, 1, #MW) To p_Clamp(p.x + 24, 0, #MW - 2)
+            Local c = p_Pos(x, y)
+            If mp[c] = #F_SECRET Then mp[c] = #F_LOCKED
+            If (mp[c] >= #F_HIDDEN) And (mp[c] <= #F_HIDDEN + 4) Then mp[c] = mp[c] - 10
+            If (mp[c] = #F_DOOR) Or (mp[c] = #F_LOCKED) Or ((mp[c] >= #F_DOWN) And (mp[c] <= #F_TRAP + 4)) Then seen[c] = 1
+         Next
+      Next
+      p_Msg("You sense the tricks in the stone.", #COL_GOOD)
+   ElseIf eff = "sleep"
+      Local n = 0
+      For Local i = 0 To ListItems(ml) - 1
+         If (ml[i].slp = 0) And p_Visible(ml[i].x, ml[i].y)
+            p_Hush(ml[i])
+            n = n + 1
+         EndIf
+      Next
+      If n = 0 Then p_Msg("The silence deepens.", #COL_TEXT)
+   ElseIf eff = "dawn"
+      p_LightRoom()
+      p_Msg("Dawn breaks, a long way underground!", #COL_GOLD)
+      p_Blast(p.x, p.y, #T_FX_BOLT)
+      For Local i = 0 To ListItems(ml) - 1
+         If (ml[i].hp > 0) And p_InSight(ml[i].x, ml[i].y) Then p_HurtMon(ml[i], pw + p_R(p.lv), "light")
+      Next
+   ElseIf eff = "dig"
+      Local k = p_AskDir("Open the rock in which direction?")
+      If k < 0 Then Return(False, False)
+      Local x = p.x
+      Local y = p.y
+      Local n = 0
+      For Local i = 1 To 6
+         x = x + dirx[k]
+         y = y + diry[k]
+         If (x < 1) Or (y < 1) Or (x > #MW - 2) Or (y > #MH - 2) Then Break
+         Local c = p_Pos(x, y)
+         If mp[c] = #F_PERM Then Break
+         If p_Solid(mp[c]) And (p.depth > 0)
+            If mp[c] = #F_GVEIN Then p_DropItem(p_NewItem(p_KindByName("gold"), 30 + p.depth * 15), p.x, p.y)
+            mp[c] = #F_FLOOR
+            seen[c] = 1
+            n = n + 1
+         EndIf
+      Next
+      If n = 0
+         p_Msg("A little dust falls.", #COL_TEXT)
+      Else
+         p_Msg("The rock runs like sand.", #COL_GOOD)
+      EndIf
+   ElseIf eff = "enchweap"
+      If worn[#C_WEAPON].n = 0
+         p_Msg("Your knuckles tingle.", #COL_TEXT)
+         Return(True, False)
+      EndIf
+      If p_R(12) >= worn[#C_WEAPON].th Then worn[#C_WEAPON].th = worn[#C_WEAPON].th + 1
+      If p_R(12) >= worn[#C_WEAPON].td Then worn[#C_WEAPON].td = worn[#C_WEAPON].td + 1
+      worn[#C_WEAPON].cur = 0
+      p_Msg("Your " .. kinds[worn[#C_WEAPON].k].name .. " glows.", #COL_GOOD)
+   ElseIf eff = "encharm"
+      Local pick = -1
+      For Local i = #C_BODY To #C_BOOTS
+         If worn[i].n > 0
+            If pick < 0
+               pick = i
+            ElseIf worn[i].ac < worn[pick].ac
+               pick = i
+            EndIf
+         EndIf
+      Next
+      If pick < 0
+         p_Msg("Your skin prickles.", #COL_TEXT)
+         Return(True, False)
+      EndIf
+      If p_R(12) >= worn[pick].ac Then worn[pick].ac = worn[pick].ac + 1
+      worn[pick].cur = 0
+      p_Msg("Your " .. kinds[worn[pick].k].name .. " glows.", #COL_GOOD)
+   ElseIf eff = "uncurse"
+      Local n = 0
+      For Local i = 0 To #SLOTS - 1
+         If (worn[i].n > 0) And (worn[i].cur = 1)
+            worn[i].cur = 0
+            n = n + 1
+         EndIf
+      Next
+      If n = 0
+         p_Msg("You feel watched over.", #COL_TEXT)
+      Else
+         p_Msg("Something lets go of you.", #COL_GOOD)
+      EndIf
+   ElseIf eff = "summon"
+      If p.depth = 0
+         p_Msg("A cat looks at you.", #COL_TEXT)
+         Return(True, False)
+      EndIf
+      p_Msg("You are no longer alone.", #COL_BAD)
+      p_SummonNear(p.x, p.y, 2 + p_R(3), 0)
+   ElseIf eff = "wake"
+      p_Msg("Three enormous knocks shake the level!", #COL_BAD)
+      For Local i = 0 To ListItems(ml) - 1
+         ml[i].slp = 0
+      Next
+   EndIf
+   Return(True, True)
+EndFunction
+
+Function p_LightRoom()
+   For Local y = p_Clamp(p.y - 9, 0, #MH - 1) To p_Clamp(p.y + 9, 0, #MH - 1)
+      For Local x = p_Clamp(p.x - 13, 0, #MW - 1) To p_Clamp(p.x + 13, 0, #MW - 1)
+         If p_InSight(x, y) Then litc[p_Pos(x, y)] = 1
+      Next
+   Next
+   p_Look()
+EndFunction
+
+Function p_Identify()
+   Local list = {}
+   Local ref = {}
+   For Local i = 0 To ListItems(pack) - 1
+      If (known[pack[i].k] = 0) Or (pack[i].id = 0)
+         If (kinds[pack[i].k].cat <= #C_BOOTS) Or (known[pack[i].k] = 0) Or (kinds[pack[i].k].cat = #C_WAND)
+            InsertItem(list, {tile = p_ItemTile(pack[i]), txt = p_ItemName(pack[i]), rt = "", col = #COL_TEXT})
+            InsertItem(ref, pack[i])
+         EndIf
+      EndIf
+   Next
+   For Local i = 0 To #SLOTS - 1
+      If (worn[i].n > 0) And (worn[i].id = 0)
+         InsertItem(list, {tile = p_ItemTile(worn[i]), txt = p_ItemName(worn[i]), rt = "worn", col = #COL_TEXT})
+         InsertItem(ref, worn[i])
+      EndIf
+   Next
+   If ListItems(list) = 0
+      p_Msg("You have nothing that needs a name.", #COL_TEXT)
+      Return(False)
+   EndIf
+   Local c = p_Menu("Name which item?", list, "Letter or click to choose, Esc to cancel")
+   If c < 0 Then Return(False)
+   ref[c].id = 1
+   known[ref[c].k] = 1
+   p_Msg("It is " .. p_ItemName(ref[c]) .. ".", #COL_GOLD)
+   Return(True)
+EndFunction
+
+; ------------------------------------------------------- using things
+; returns True if a turn passed
+Function p_UseItem(i)
+   Local it = pack[i]
+   Local q = kinds[it.k]
+   If q.cat <= #C_LIGHT Then Return(p_Wear(i))
+   If q.cat = #C_FOOD
+      p.food = p_Clamp(p.food + q.a, 0, 15000)
+      If q.eff = "heal" Then p.hp = p_Clamp(p.hp + q.c, 0, p.mhp)
+      p_Msg("You eat. The world seems friendlier.", #COL_GOOD)
+      p_TakeOne(i)
+      Return(True)
+   ElseIf q.cat = #C_OIL
+      If worn[#C_LIGHT].n > 0
+         If kinds[worn[#C_LIGHT].k].name = "Brass Lantern"
+            worn[#C_LIGHT].ch = p_Clamp(worn[#C_LIGHT].ch + q.a, 0, kinds[worn[#C_LIGHT].k].b)
+            p_Msg("You fill your lantern.", #COL_GOOD)
+            p_TakeOne(i)
+            Return(True)
+         EndIf
+      EndIf
+      p_Msg("Only a lantern can use oil.", #COL_WARN)
+      Return(False)
+   ElseIf (q.cat = #C_POTION) Or (q.cat = #C_SCROLL)
+      If q.cat = #C_SCROLL
+         If p.blind > 0
+            p_Msg("You cannot read what you cannot see.", #COL_WARN)
+            Return(False)
+         EndIf
+         If p.conf > 0
+            p_Msg("The letters keep moving about.", #COL_WARN)
+            Return(False)
+         EndIf
+      EndIf
+      Local wasknown = known[it.k]
+      Local ok, obvious = p_Effect(q.eff, q.c)
+      ; an unknown scroll is used up even if you cannot aim or choose
+      If (Not ok) And (wasknown = 1) Then Return(False)
+      If obvious Or (Not ok)
+         If wasknown = 0
+            known[it.k] = 1
+            p_Msg("That was " .. p_ItemName(p_CopyItem(it, 1)) .. ".", #COL_GOLD)
+            p_GainXP(q.lv + 1)
+         EndIf
+      EndIf
+      For Local j = 0 To ListItems(pack) - 1
+         If pack[j].k = it.k
+            p_TakeOne(j)
+            Break
+         EndIf
+      Next
+      If q.cat = #C_POTION Then p.food = p_Clamp(p.food + 40, 0, 15000)
+      Return(True)
+   ElseIf q.cat = #C_WAND
+      If it.ch < 1
+         p_Msg("The wand is empty.", #COL_WARN)
+         it.id = 1
+         Return(False)
+      EndIf
+      If p_R(p.dev) < q.lv + 4
+         p_Msg("The wand fizzles in your hand.", #COL_DIM)
+         Return(True)
+      EndIf
+      Local ok, obvious = p_Effect(q.eff, q.c)
+      If Not ok Then Return(False)
+      it.ch = it.ch - 1
+      If known[it.k] = 0
+         known[it.k] = 1
+         p_Msg("That was a " .. p_ItemName(it) .. ".", #COL_GOLD)
+         p_GainXP(q.lv * 2)
+      EndIf
+      Return(True)
+   EndIf
+   p_Msg("You turn it over in your hands. Nothing happens.", #COL_TEXT)
+   Return(False)
+EndFunction
+
+Function p_Wear(i)
+   Local it = pack[i]
+   Local s = kinds[it.k].cat
+   If (worn[s].n > 0) And (worn[s].cur = 1)
+      p_Msg("Your " .. kinds[worn[s].k].name .. " will not come off. It is cursed!", #COL_BAD)
+      Return(False)
+   EndIf
+   Local one = p_CopyItem(it, 1)
+   p_TakeOne(i)
+   Local old = worn[s]
+   one.id = 1
+   worn[s] = one
+   If old.n > 0
+      If Not p_Give(old) Then p_DropItem(old, p.x, p.y)
+   EndIf
+   p_Msg("You are now using " .. p_ItemName(one) .. ".", #COL_TEXT)
+   If one.cur = 1 Then p_Msg("It clings to you. It is cursed!", #COL_BAD)
+   p_Recalc()
+   Return(True)
+EndFunction
+
+Function p_TakeOff(s)
+   If worn[s].cur = 1
+      p_Msg("It will not come off. It is cursed!", #COL_BAD)
+      Return(False)
+   EndIf
+   If Not p_Give(worn[s])
+      p_Msg("Your pack is full.", #COL_WARN)
+      Return(False)
+   EndIf
+   p_Msg("You take off " .. p_ItemName(worn[s]) .. ".", #COL_TEXT)
+   worn[s] = p_NewItem(0, 0)
+   p_Recalc()
+   Return(True)
+EndFunction
+
+Function p_SpellFail(s)
+   Local cl = calling[p.calling]
+   Local f = s.fail - (p.lv - s.lv - cl.mlag) * 3 - p_Mod(cl.realm) * 3
+   Return(p_Clamp(f, 3, 80))
+EndFunction
+
+Function p_Cast()
+   Local cl = calling[p.calling]
+   If cl.realm = 0
+      p_Msg("You never had the patience for magic.", #COL_TEXT)
+      Return(False)
+   EndIf
+   If p.conf > 0
+      p_Msg("You are too confused to cast.", #COL_WARN)
+      Return(False)
+   EndIf
+   Local list = {}
+   For Local i = 0 To ListItems(spells[cl.realm]) - 1
+      Local s = spells[cl.realm][i]
+      If s.lv + cl.mlag <= p.lv
+         Local col = #COL_TEXT
+         If s.mp > p.mp Then col = #COL_DIM
+         InsertItem(list, {tile = #T_FX_MAGIC, txt = s.name .. " - " .. s.txt, rt = s.mp .. " mana, " .. p_SpellFail(s) .. "% fail", col = col})
+      EndIf
+   Next
+   If ListItems(list) = 0
+      p_Msg("You do not know any spells yet.", #COL_TEXT)
+      Return(False)
+   EndIf
+   Local c = p_Menu("Cast which spell?", list, "Letter or click to choose, Esc to cancel")
+   If c < 0 Then Return(False)
+   Local s = spells[cl.realm][c]
+   If s.mp > p.mp
+      p_Msg("You do not have the mana for that.", #COL_WARN)
+      Return(False)
+   EndIf
+   If p_R(100) < p_SpellFail(s)
+      p.mp = p.mp - s.mp
+      p_Msg("The words come out wrong.", #COL_DIM)
+      Return(True)
+   EndIf
+   ; stronger casters hit harder
+   Local pw = s.pw
+   If LeftStr(s.eff, 4) = "bolt" Then pw = pw + Int(p.lv * 0.9)
+   If s.eff = "heal" Then pw = pw + p.lv
+   Local ok, obvious = p_Effect(s.eff, pw)
+   If Not ok Then Return(False)
+   p.mp = p.mp - s.mp
+   Return(True)
+EndFunction
