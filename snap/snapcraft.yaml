@@ -1,0 +1,63 @@
+name: hollydelve
+title: HollyDelve
+summary: Tile-based dungeon delve with one life
+description: |
+  The mine at Candlewick broke into something old, and now lamps go out by
+  themselves. Twenty levels down lies Ummoth, the Unlit. Go and put an end
+  to it.
+
+  HollyDelve is a turn-based dungeon crawler with graphic tiles. Pick one of
+  five peoples and five callings, stock up in the town's six shops, then
+  head down into a mine that is different every time. Mind your light and
+  your food, watch for traps and hidden doors, dig for gold, and find out
+  what the unlabelled potions do. Death is final.
+
+  Play with the keyboard or the mouse: click to walk, or let your delver
+  explore and rest without being told every step. No account, no ads, no
+  network access.
+
+  Saved games and the hall of delvers are kept in ~/snap/hollydelve/common.
+adopt-info: hollydelve    # the version comes from @APPVERSION in hollydelve.hws
+base: core24
+grade: stable
+confinement: strict
+license: GPL-3.0
+icon: snap/gui/hollydelve.png
+source-code: https://github.com/fstltna/HollyDelve
+issues: https://github.com/fstltna/HollyDelve/issues
+
+platforms:
+  amd64:
+  # To add ARM, run "./build-linux.sh arm64" and uncomment this line:
+  # arm64:
+
+apps:
+  hollydelve:
+    command: bin/hollydelve
+    desktop: share/applications/hollydelve.desktop
+    # X11 and the desktop plumbing (Hollywood draws with X11; on Wayland
+    # it runs through XWayland)
+    extensions: [gnome]
+
+parts:
+  hollydelve:
+    # Hollywood programs can't be compiled inside the snap build, so the
+    # snap packs the binary that build-linux.sh puts in prebuilt/.
+    plugin: nil
+    source: .
+    override-build: |
+      BIN="prebuilt/HollyDelve-$CRAFT_ARCH_BUILD_FOR"
+      test -f "$BIN" || { echo "$BIN is missing: run ./build-linux.sh $CRAFT_ARCH_BUILD_FOR first"; exit 1; }
+      install -Dm755 "$BIN" "$CRAFT_PART_INSTALL/bin/hollydelve"
+      install -Dm644 snap/local/hollydelve.desktop "$CRAFT_PART_INSTALL/share/applications/hollydelve.desktop"
+      craftctl set version="$(sed -n 's/^@APPVERSION "$VER: HollyDelve \([0-9.]*\).*/\1/p' hollydelve.hws)"
+
+  # Two small X11 libraries that Hollywood looks for at runtime
+  libraries:
+    plugin: nil
+    stage-packages:
+      - libxss1
+      - libxxf86vm1
+    prime:
+      - usr/lib/*/libXss.so*
+      - usr/lib/*/libXxf86vm.so*

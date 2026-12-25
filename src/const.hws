@@ -1,0 +1,72 @@
+; ==========================================================================
+;  HollyDelve - every constant, loaded before everything else
+;  (Hollywood needs constants declared above the first line that uses them)
+; ==========================================================================
+
+; --- used by data.hws and others
+Const #HD_F_FLOOR = 0
+Const #HD_F_WALL = 1
+Const #HD_F_VEIN = 2
+Const #HD_F_GVEIN = 3
+Const #HD_F_RUBBLE = 4
+Const #HD_F_DOOR = 5
+Const #HD_F_OPEN = 6
+Const #HD_F_SECRET = 7
+Const #HD_F_LOCKED = 8
+Const #HD_F_PERM = 9
+Const #HD_F_DOWN = 10
+Const #HD_F_UP = 11
+Const #HD_F_TRAP = 12      ; 12-16 visible traps: pit, dart, gas, rune, trapdoor
+Const #HD_F_HIDDEN = 22    ; 22-26 the same traps, still hidden
+Const #HD_F_GRASS = 30
+Const #HD_F_GRASSF = 31
+Const #HD_F_PATH = 32
+Const #HD_F_TREE = 33
+Const #HD_F_WATER = 34
+Const #HD_F_ROOF = 35
+Const #HD_F_HOUSE = 36
+Const #HD_F_SHOP = 40      ; 40-45 shop doors
+Const #HD_C_WEAPON = 0
+Const #HD_C_BOW = 1
+Const #HD_C_BODY = 2
+Const #HD_C_SHIELD = 3
+Const #HD_C_HELM = 4
+Const #HD_C_GLOVES = 5
+Const #HD_C_BOOTS = 6
+Const #HD_C_RING = 7
+Const #HD_C_AMULET = 8
+Const #HD_C_LIGHT = 9
+Const #HD_C_AMMO = 10
+Const #HD_C_POTION = 11
+Const #HD_C_SCROLL = 12
+Const #HD_C_WAND = 13
+Const #HD_C_FOOD = 14
+Const #HD_C_GOLD = 15
+Const #HD_C_GEM = 16
+Const #HD_C_OIL = 17
+Const #HD_SLOTS = 10
+Const #HD_MAXPACK = 22
+Const #HD_MAXLEVEL = 30
+Const #HD_BOTTOM = 20
+
+; --- used by map.hws and others
+Const #HD_MW = 96
+Const #HD_MH = 56
+
+; --- used by ui.hws and others
+Const #HD_WINW = 1024
+Const #HD_WINH = 640
+Const #HD_VW = 24          ; map view in tiles
+Const #HD_VH = 17
+Const #HD_TS = 32
+Const #HD_PX = 768         ; side panel
+Const #HD_MY = 544         ; message area
+Const #HD_COL_TEXT = $E8E0D0
+Const #HD_COL_DIM = $8E8798
+Const #HD_COL_GOOD = $8FD694
+Const #HD_COL_BAD = $FF7A6B
+Const #HD_COL_WARN = $FFB95A
+Const #HD_COL_GOLD = $FFD966
+Const #HD_COL_BACK = $14101C
+Const #HD_COL_EDGE = $4A3F5E
+Const #HD_COL_HIGH = $3A2F52

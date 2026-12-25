@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=HollyDelve
+GenericName=Dungeon Crawler
+Comment=Go down the mine and put out the dark
+Exec=hollydelve
+Icon=${SNAP}/meta/gui/hollydelve.png
+Terminal=false
+Categories=Game;RolePlaying;
+Keywords=dungeon;roguelike;rpg;mine;tiles;

@@ -13,7 +13,7 @@ EndFunction
 Function p_PickMon(d)
    Local top = d
    If p_R(9) = 0 Then top = d + 1 + p_R(3)
-   If top > #BOTTOM - 1 Then top = #BOTTOM - 1
+   If top > #HD_BOTTOM - 1 Then top = #HD_BOTTOM - 1
    Local pick = 0
    For Local n = 1 To 200
       Local i = p_R(ListItems(mons))
@@ -54,8 +54,8 @@ Function p_PlaceMon(t, x, y, asleep)
       For Local i = 1 To 2 + p_R(3)
          Local nx = x + p_R(5) - 2
          Local ny = y + p_R(5) - 2
-         If (nx > 0) And (ny > 0) And (nx < #MW - 1) And (ny < #MH - 1)
-            If mp[p_Pos(nx, ny)] = #F_FLOOR Then p_PlaceOne(t, nx, ny, asleep)
+         If (nx > 0) And (ny > 0) And (nx < #HD_MW - 1) And (ny < #HD_MH - 1)
+            If mp[p_Pos(nx, ny)] = #HD_F_FLOOR Then p_PlaceOne(t, nx, ny, asleep)
          EndIf
       Next
    EndIf
@@ -78,8 +78,8 @@ Function p_SummonNear(x, y, n, undead)
       If made < n
          Local nx = x + p_R(5) - 2
          Local ny = y + p_R(5) - 2
-         If (nx > 0) And (ny > 0) And (nx < #MW - 1) And (ny < #MH - 1)
-            If mp[p_Pos(nx, ny)] = #F_FLOOR
+         If (nx > 0) And (ny > 0) And (nx < #HD_MW - 1) And (ny < #HD_MH - 1)
+            If mp[p_Pos(nx, ny)] = #HD_F_FLOOR
                Local t = p_PickMon(p.depth)
                If undead = 1 Then t = p_MonByName("Rattlebones")
                If mons[t].fn = 0
@@ -129,9 +129,9 @@ Function p_KillMon(m)
    Local t = mons[m.t]
    If p_MonShown(m)
       If (t.fu = 1) Or (t.fi = 1)
-         p_Msg(p_MonName(m) .. " is destroyed.", #COL_GOOD)
+         p_Msg(p_MonName(m) .. " is destroyed.", #HD_COL_GOOD)
       Else
-         p_Msg(p_MonName(m) .. " dies.", #COL_GOOD)
+         p_Msg(p_MonName(m) .. " dies.", #HD_COL_GOOD)
       EndIf
    EndIf
    m.hp = 0
@@ -174,7 +174,7 @@ Function p_HurtMon(m, dam, kind)
    EndIf
    If (m.hp < m.mhp / 6) And (t.fi = 0) And (p_R(4) = 0) And (m.fear = 0)
       m.fear = 8 + p_R(10)
-      If p_MonShown(m) Then p_Msg(p_MonName(m) .. " turns to flee!", #COL_TEXT)
+      If p_MonShown(m) Then p_Msg(p_MonName(m) .. " turns to flee!", #HD_COL_TEXT)
    EndIf
    Return(False)
 EndFunction
@@ -194,14 +194,14 @@ Function p_MonMelee(m)
          If p_R(48 + t.lv * 6) >= p.ac * 0.75 Then hit = True
       EndIf
       If Not hit
-         p_Msg(nm .. " misses you.", #COL_DIM)
+         p_Msg(nm .. " misses you.", #HD_COL_DIM)
       Else
          Local dam = p_Dice(t.dn, t.ds)
          ; armour soaks part of a blow
          dam = Int(dam * (1 - p_Clamp(p.ac, 0, 110) / 250) + 0.5)
          If t.eff = "fire" Then dam = p_Resist(dam, p.nofire)
          If t.eff = "cold" Then dam = p_Resist(dam, p.nocold)
-         p_Msg(nm .. " hits you for " .. dam .. ".", #COL_BAD)
+         p_Msg(nm .. " hits you for " .. dam .. ".", #HD_COL_BAD)
          p_HurtPlayer(dam, t.name)
          If p.hp > 0 Then p_Touch(m, t)
       EndIf
@@ -224,35 +224,35 @@ Function p_Touch(m, t)
    ElseIf t.eff = "hold"
       If p_R(3) = 0 Then p_Afflict("held", 2 + p_R(3))
    ElseIf t.eff = "snuff"
-      If worn[#C_LIGHT].n > 0
-         If (kinds[worn[#C_LIGHT].k].b > 0) And (worn[#C_LIGHT].ch > 0)
-            worn[#C_LIGHT].ch = p_Clamp(worn[#C_LIGHT].ch - 60 - p_R(120), 1, 99999)
-            p_Msg("Your light gutters as something drinks from it.", #COL_WARN)
+      If worn[#HD_C_LIGHT].n > 0
+         If (kinds[worn[#HD_C_LIGHT].k].b > 0) And (worn[#HD_C_LIGHT].ch > 0)
+            worn[#HD_C_LIGHT].ch = p_Clamp(worn[#HD_C_LIGHT].ch - 60 - p_R(120), 1, 99999)
+            p_Msg("Your light gutters as something drinks from it.", #HD_COL_WARN)
          EndIf
       EndIf
    ElseIf t.eff = "acid"
-      Local s = #C_BODY + p_R(5)
+      Local s = #HD_C_BODY + p_R(5)
       If (worn[s].n > 0) And (p_R(3) = 0)
          If kinds[worn[s].k].a + worn[s].ac > 0
             worn[s].ac = worn[s].ac - 1
-            p_Msg("Your " .. kinds[worn[s].k].name .. " is eaten away a little.", #COL_WARN)
+            p_Msg("Your " .. kinds[worn[s].k].name .. " is eaten away a little.", #HD_COL_WARN)
             p_Recalc()
          EndIf
       EndIf
    ElseIf t.eff = "drain"
       Local lose = Int(p.xp / 60) + p_R(10)
       p.xp = p_Clamp(p.xp - lose, 0, 9999999)
-      p_Msg("You feel your memories thinning.", #COL_WARN)
+      p_Msg("You feel your memories thinning.", #HD_COL_WARN)
    ElseIf t.eff = "steal"
       If (p.gold > 0) And (p_R(100) > 30 + p_Mod(3) * 6)
          Local g = p_Clamp(Int(p.gold / 5) + p_R(30), 1, p.gold)
          p.gold = p.gold - g
          m.gold = m.gold + g
-         p_Msg("Your purse is lighter by " .. g .. " gold!", #COL_WARN)
+         p_Msg("Your purse is lighter by " .. g .. " gold!", #HD_COL_WARN)
          p_MonBlink(m, 14)
          m.fear = 30
       Else
-         p_Msg("You slap away a hand from your purse.", #COL_TEXT)
+         p_Msg("You slap away a hand from your purse.", #HD_COL_TEXT)
       EndIf
    EndIf
 EndFunction
@@ -261,8 +261,8 @@ Function p_MonBlink(m, range)
    For Local n = 1 To 80
       Local x = m.x + p_R(range * 2 + 1) - range
       Local y = m.y + p_R(range * 2 + 1) - range
-      If (x > 0) And (y > 0) And (x < #MW - 1) And (y < #MH - 1)
-         If (mp[p_Pos(x, y)] = #F_FLOOR) And (mg[p_Pos(x, y)] = 0) And ((x <> p.x) Or (y <> p.y))
+      If (x > 0) And (y > 0) And (x < #HD_MW - 1) And (y < #HD_MH - 1)
+         If (mp[p_Pos(x, y)] = #HD_F_FLOOR) And (mg[p_Pos(x, y)] = 0) And ((x <> p.x) Or (y <> p.y))
             p_MoveMon(m, x, y)
             Return()
          EndIf
@@ -307,45 +307,45 @@ Function p_MonSpell(m, t)
    If (s = "pull") And (p_Dist(m.x, m.y, p.x, p.y) < 3) Then Return(False)
    disturb = 1
    If s = "stone"
-      p_Msg(nm .. " throws a lump of rock.", #COL_TEXT)
-      p_Shoot(m.x, m.y, p.x, p.y, #T_I_STONE)
+      p_Msg(nm .. " throws a lump of rock.", #HD_COL_TEXT)
+      p_Shoot(m.x, m.y, p.x, p.y, #HD_T_I_STONE)
       If p_R(48 + t.lv * 6) >= p.ac * 0.75
          p_HurtPlayer(p_Dice(2, 6), t.name)
       Else
-         p_Msg("It clatters past you.", #COL_DIM)
+         p_Msg("It clatters past you.", #HD_COL_DIM)
       EndIf
    ElseIf s = "dart"
-      p_Msg(nm .. " mutters, and something stings.", #COL_BAD)
-      p_Shoot(m.x, m.y, p.x, p.y, #T_FX_MAGIC)
+      p_Msg(nm .. " mutters, and something stings.", #HD_COL_BAD)
+      p_Shoot(m.x, m.y, p.x, p.y, #HD_T_FX_MAGIC)
       p_HurtPlayer(p_Dice(3, 6), t.name)
    ElseIf s = "spark"
-      p_Msg(nm .. " spits lightning.", #COL_BAD)
-      p_Shoot(m.x, m.y, p.x, p.y, #T_FX_BOLT)
+      p_Msg(nm .. " spits lightning.", #HD_COL_BAD)
+      p_Shoot(m.x, m.y, p.x, p.y, #HD_T_FX_BOLT)
       p_HurtPlayer(p_Dice(5, 7), t.name)
    ElseIf s = "darkbolt"
-      p_Msg(nm .. " throws a shard of darkness.", #COL_BAD)
-      p_Shoot(m.x, m.y, p.x, p.y, #T_FX_MAGIC)
+      p_Msg(nm .. " throws a shard of darkness.", #HD_COL_BAD)
+      p_Shoot(m.x, m.y, p.x, p.y, #HD_T_FX_MAGIC)
       p_HurtPlayer(p_Dice(6, 7), t.name)
    ElseIf s = "breath_fire"
-      p_Msg(nm .. " breathes fire!", #COL_BAD)
-      p_Shoot(m.x, m.y, p.x, p.y, #T_FX_FIRE)
+      p_Msg(nm .. " breathes fire!", #HD_COL_BAD)
+      p_Shoot(m.x, m.y, p.x, p.y, #HD_T_FX_FIRE)
       p_HurtPlayer(p_Resist(Int(m.hp / 3) + 5, p.nofire), t.name)
    ElseIf s = "breath_cold"
-      p_Msg(nm .. " breathes frost!", #COL_BAD)
-      p_Shoot(m.x, m.y, p.x, p.y, #T_FX_COLD)
+      p_Msg(nm .. " breathes frost!", #HD_COL_BAD)
+      p_Shoot(m.x, m.y, p.x, p.y, #HD_T_FX_COLD)
       p_HurtPlayer(p_Resist(Int(m.hp / 3) + 5, p.nocold), t.name)
    ElseIf s = "breath_dark"
-      p_Msg(nm .. " breathes out, and the light goes with it!", #COL_BAD)
-      p_Shoot(m.x, m.y, p.x, p.y, #T_FX_MAGIC)
+      p_Msg(nm .. " breathes out, and the light goes with it!", #HD_COL_BAD)
+      p_Shoot(m.x, m.y, p.x, p.y, #HD_T_FX_MAGIC)
       p_HurtPlayer(p_Clamp(Int(m.hp / 7), 20, 110), t.name)
    ElseIf s = "blindness"
-      p_Msg(nm .. " snaps its fingers.", #COL_TEXT)
+      p_Msg(nm .. " snaps its fingers.", #HD_COL_TEXT)
       p_Afflict("blind", 4 + p_R(5))
    ElseIf s = "muddle"
-      p_Msg(nm .. " says something that makes no sense.", #COL_TEXT)
+      p_Msg(nm .. " says something that makes no sense.", #HD_COL_TEXT)
       p_Afflict("conf", 4 + p_R(4))
    ElseIf s = "gaze"
-      p_Msg(nm .. " stares straight through you.", #COL_TEXT)
+      p_Msg(nm .. " stares straight through you.", #HD_COL_TEXT)
       If p_R(2) = 0
          p_Afflict("held", 2 + p_R(3))
       Else
@@ -359,42 +359,42 @@ Function p_MonSpell(m, t)
       For Local n = 1 To 40
          x = m.x + p_R(5) - 2
          y = m.y + p_R(5) - 2
-         If (x > 0) And (y > 0) And (x < #MW - 1) And (y < #MH - 1)
-            If (mp[p_Pos(x, y)] = #F_FLOOR) And (mg[p_Pos(x, y)] = 0)
+         If (x > 0) And (y > 0) And (x < #HD_MW - 1) And (y < #HD_MH - 1)
+            If (mp[p_Pos(x, y)] = #HD_F_FLOOR) And (mg[p_Pos(x, y)] = 0)
                p.x = x
                p.y = y
-               p_Msg(nm .. " beckons, and you are simply there.", #COL_WARN)
+               p_Msg(nm .. " beckons, and you are simply there.", #HD_COL_WARN)
                p_Look()
                Break
             EndIf
          EndIf
       Next
    ElseIf s = "summon"
-      p_Msg(nm .. " calls for company.", #COL_WARN)
+      p_Msg(nm .. " calls for company.", #HD_COL_WARN)
       Local un = 0
       If t.fu = 1 Then un = 1
       p_SummonNear(p.x, p.y, 1 + p_R(3), un)
    ElseIf s = "heal"
-      p_Msg(nm .. " knits itself together.", #COL_TEXT)
+      p_Msg(nm .. " knits itself together.", #HD_COL_TEXT)
       m.hp = p_Clamp(m.hp + 30, 1, m.mhp)
    ElseIf s = "swallow"
-      p_Msg(nm .. " swallows your light!", #COL_WARN)
-      For Local i = 0 To #MW * #MH - 1
+      p_Msg(nm .. " swallows your light!", #HD_COL_WARN)
+      For Local i = 0 To #HD_MW * #HD_MH - 1
          litc[i] = 0
       Next
-      If worn[#C_LIGHT].n > 0 Then worn[#C_LIGHT].ch = Int(worn[#C_LIGHT].ch * 0.7)
+      If worn[#HD_C_LIGHT].n > 0 Then worn[#HD_C_LIGHT].ch = Int(worn[#HD_C_LIGHT].ch * 0.7)
    EndIf
    Return(True)
 EndFunction
 
 ; can this creature step here?  digging and door opening happen as it moves
 Function p_MonPass(t, x, y)
-   If (x < 1) Or (y < 1) Or (x > #MW - 2) Or (y > #MH - 2) Then Return(False)
+   If (x < 1) Or (y < 1) Or (x > #HD_MW - 2) Or (y > #HD_MH - 2) Then Return(False)
    Local f = mp[p_Pos(x, y)]
-   If f = #F_PERM Then Return(False)
+   If f = #HD_F_PERM Then Return(False)
    If t.fg = 1 Then Return(True)
-   If (t.fd = 1) And (f <= #F_RUBBLE) Then Return(True)
-   If ((f = #F_DOOR) Or (f = #F_LOCKED) Or (f = #F_SECRET)) And ((t.fo = 1) Or (t.fd = 1)) Then Return(True)
+   If (t.fd = 1) And (f <= #HD_F_RUBBLE) Then Return(True)
+   If ((f = #HD_F_DOOR) Or (f = #HD_F_LOCKED) Or (f = #HD_F_SECRET)) And ((t.fo = 1) Or (t.fd = 1)) Then Return(True)
    If p_Solid(f) Then Return(False)
    Return(True)
 EndFunction
@@ -409,10 +409,10 @@ Function p_MonStep(m, t, x, y)
    Local c = p_Pos(x, y)
    If mg[c] > 0 Then Return(False)
    If p_Solid(mp[c]) And (t.fg = 0)
-      If mp[c] <= #F_RUBBLE
-         mp[c] = #F_FLOOR
+      If mp[c] <= #HD_F_RUBBLE
+         mp[c] = #HD_F_FLOOR
       Else
-         mp[c] = #F_OPEN
+         mp[c] = #HD_F_OPEN
          Return(True)
       EndIf
    EndIf
@@ -431,7 +431,7 @@ Function p_MonAct(m)
          If p_R(20) < noise Then m.slp = m.slp - 3
          If m.slp <= 0
             m.slp = 0
-            If p_Visible(m.x, m.y) Then p_Msg(p_MonName(m) .. " wakes up.", #COL_TEXT)
+            If p_Visible(m.x, m.y) Then p_Msg(p_MonName(m) .. " wakes up.", #HD_COL_TEXT)
          EndIf
       EndIf
       Return()
@@ -440,7 +440,7 @@ Function p_MonAct(m)
       Local k = p_R(8)
       Local bx = m.x + dirx[k]
       Local by = m.y + diry[k]
-      If mp[p_Pos(bx, by)] = #F_FLOOR Then p_PlaceOne(m.t, bx, by, 0)
+      If mp[p_Pos(bx, by)] = #HD_F_FLOOR Then p_PlaceOne(m.t, bx, by, 0)
    EndIf
    If m.conf > 0 Then m.conf = m.conf - 1
    If m.fear > 0 Then m.fear = m.fear - 1

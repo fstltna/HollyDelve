@@ -34,6 +34,7 @@ Arrows or numeric pad to move, `Y U B N` for diagonals, Shift to run, or click t
 | File | Contents |
 | --- | --- |
 | `hollydelve.hws` | start-up, new characters, commands, title |
+| `src/const.hws` | all constants: map codes, item categories, sizes, colours |
 | `src/data.hws` | peoples, callings, spells, items, creatures: change the balance here |
 | `src/map.hws` | town and level generation, line of sight, path finding |
 | `src/items.hws` | item creation, names, pack, worn gear, derived numbers |
@@ -46,3 +47,19 @@ Arrows or numeric pad to move, `Y U B N` for diagonals, Shift to run, or click t
 
 Saves go to `$SNAP_USER_COMMON` in a snap, `%APPDATA%` on Windows, `$HOME` elsewhere,
 or the current directory if none of those exist.
+
+## Building the snap
+
+Hollywood can't run inside the snap build, so compile the game first and let snapcraft pack the result:
+
+```
+./build-linux.sh
+snapcraft
+sudo snap install --dangerous ./hollydelve_*_amd64.snap
+```
+
+Set `HOLLYWOOD=/path/to/Hollywood` if Hollywood is not at `../Hollywood`.
+
+## License
+
+GNU General Public License v3. See [LICENSE](LICENSE).

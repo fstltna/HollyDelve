@@ -2,55 +2,6 @@
 ;  HollyDelve - game data: folk, callings, item kinds, spells, creatures
 ; ==========================================================================
 
-; --- map cell codes
-Const #F_FLOOR = 0
-Const #F_WALL = 1
-Const #F_VEIN = 2
-Const #F_GVEIN = 3
-Const #F_RUBBLE = 4
-Const #F_DOOR = 5
-Const #F_OPEN = 6
-Const #F_SECRET = 7
-Const #F_LOCKED = 8
-Const #F_PERM = 9
-Const #F_DOWN = 10
-Const #F_UP = 11
-Const #F_TRAP = 12      ; 12-16 visible traps: pit, dart, gas, rune, trapdoor
-Const #F_HIDDEN = 22    ; 22-26 the same traps, still hidden
-Const #F_GRASS = 30
-Const #F_GRASSF = 31
-Const #F_PATH = 32
-Const #F_TREE = 33
-Const #F_WATER = 34
-Const #F_ROOF = 35
-Const #F_HOUSE = 36
-Const #F_SHOP = 40      ; 40-45 shop doors
-
-; --- item categories; 0-9 double as equipment slots
-Const #C_WEAPON = 0
-Const #C_BOW = 1
-Const #C_BODY = 2
-Const #C_SHIELD = 3
-Const #C_HELM = 4
-Const #C_GLOVES = 5
-Const #C_BOOTS = 6
-Const #C_RING = 7
-Const #C_AMULET = 8
-Const #C_LIGHT = 9
-Const #C_AMMO = 10
-Const #C_POTION = 11
-Const #C_SCROLL = 12
-Const #C_WAND = 13
-Const #C_FOOD = 14
-Const #C_GOLD = 15
-Const #C_GEM = 16
-Const #C_OIL = 17
-
-Const #SLOTS = 10
-Const #MAXPACK = 22
-Const #MAXLEVEL = 30
-Const #BOTTOM = 20
-
 dirx = {0, 1, 1, 1, 0, -1, -1, -1}
 diry = {-1, -1, 0, 1, 1, 1, 0, -1}
 
@@ -69,11 +20,11 @@ folk = {
 ; --- callings: stats, hit die, melee/bow/magic device skill and gain per level, spell realm
 ; realm 0 = none, 1 = Hedge (Wit), 2 = Lamp (Faith); mlag = levels a spell comes late
 calling = {
-   {name = "Warden",      st = {3, -2, -1, 0, 2}, hd = 9, mel = 68, melg = 4, bow = 50, bowg = 3, dev = 18, devg = 1, bl = 3, realm = 0, mlag = 0, stl = 0, tile = #T_P_WARDEN, txt = "Sword, shield and stubbornness."},
-   {name = "Lamplighter", st = {0, -1, 3, 0, 1},  hd = 5, mel = 48, melg = 3, bow = 40, bowg = 2, dev = 30, devg = 2, bl = 1, realm = 2, mlag = 0, stl = 1, tile = #T_P_LAMP, txt = "Keeps the flame. Heals, shelters and burns the dark."},
-   {name = "Hedgewitch",  st = {-2, 3, 0, 1, -1}, hd = 2, mel = 34, melg = 2, bow = 45, bowg = 2, dev = 40, devg = 3, bl = 0, realm = 1, mlag = 0, stl = 2, tile = #T_P_WITCH, txt = "Fragile, but the dark itself obeys."},
-   {name = "Sneak",       st = {0, 1, -2, 3, 0},  hd = 5, mel = 54, melg = 3, bow = 58, bowg = 3, dev = 34, devg = 2, bl = 2, realm = 1, mlag = 4, stl = 4, tile = #T_P_SNEAK, txt = "Finds what is hidden and is seldom found."},
-   {name = "Forester",    st = {1, 0, 1, 1, 0},   hd = 6, mel = 56, melg = 3, bow = 70, bowg = 4, dev = 26, devg = 2, bl = 2, realm = 2, mlag = 3, stl = 2, tile = #T_P_FOREST, txt = "Deadly with a bow, and shoots twice as often."}
+   {name = "Warden",      st = {3, -2, -1, 0, 2}, hd = 9, mel = 68, melg = 4, bow = 50, bowg = 3, dev = 18, devg = 1, bl = 3, realm = 0, mlag = 0, stl = 0, tile = #HD_T_P_WARDEN, txt = "Sword, shield and stubbornness."},
+   {name = "Lamplighter", st = {0, -1, 3, 0, 1},  hd = 5, mel = 48, melg = 3, bow = 40, bowg = 2, dev = 30, devg = 2, bl = 1, realm = 2, mlag = 0, stl = 1, tile = #HD_T_P_LAMP, txt = "Keeps the flame. Heals, shelters and burns the dark."},
+   {name = "Hedgewitch",  st = {-2, 3, 0, 1, -1}, hd = 2, mel = 34, melg = 2, bow = 45, bowg = 2, dev = 40, devg = 3, bl = 0, realm = 1, mlag = 0, stl = 2, tile = #HD_T_P_WITCH, txt = "Fragile, but the dark itself obeys."},
+   {name = "Sneak",       st = {0, 1, -2, 3, 0},  hd = 5, mel = 54, melg = 3, bow = 58, bowg = 3, dev = 34, devg = 2, bl = 2, realm = 1, mlag = 4, stl = 4, tile = #HD_T_P_SNEAK, txt = "Finds what is hidden and is seldom found."},
+   {name = "Forester",    st = {1, 0, 1, 1, 0},   hd = 6, mel = 56, melg = 3, bow = 70, bowg = 4, dev = 26, devg = 2, bl = 2, realm = 2, mlag = 3, stl = 2, tile = #HD_T_P_FOREST, txt = "Deadly with a bow, and shoots twice as often."}
 }
 
 ; --- spells: level, mana cost, base fail percent, effect, power
@@ -109,96 +60,96 @@ Function p_Kind(name, cat, tile, lv, cost, wt, a, b, c, eff)
    InsertItem(kinds, {name = name, cat = cat, tile = tile, lv = lv, cost = cost, wt = wt, a = a, b = b, c = c, eff = eff})
 EndFunction
 
-p_Kind("Paring Dagger",     #C_WEAPON, #T_I_DAGGER, 0, 15, 12, 1, 4, 0, "")
-p_Kind("Walking Staff",     #C_WEAPON, #T_I_STAFF, 0, 12, 40, 1, 6, 0, "")
-p_Kind("Short Sword",       #C_WEAPON, #T_I_SWORD, 1, 60, 60, 1, 7, 0, "")
-p_Kind("Boar Spear",        #C_WEAPON, #T_I_SPEAR, 2, 75, 70, 1, 9, 0, "")
-p_Kind("Miner's Pick",      #C_WEAPON, #T_I_PICK, 1, 90, 110, 1, 7, 3, "")
-p_Kind("Knobbed Mace",      #C_WEAPON, #T_I_MACE, 4, 140, 110, 2, 5, 0, "")
-p_Kind("Watch Sword",       #C_WEAPON, #T_I_SWORD, 5, 210, 100, 2, 6, 0, "")
-p_Kind("Timber Axe",        #C_WEAPON, #T_I_AXE, 7, 320, 150, 2, 8, 1, "")
-p_Kind("Deepdelver Pick",   #C_WEAPON, #T_I_PICK, 10, 600, 160, 2, 7, 7, "")
-p_Kind("Greatsword",        #C_WEAPON, #T_I_GREATSWORD, 11, 700, 190, 3, 7, 0, "")
-p_Kind("Moonsteel Blade",   #C_WEAPON, #T_I_GREATSWORD, 16, 1900, 120, 4, 6, 0, "")
-p_Kind("Shepherd's Sling",  #C_BOW, #T_I_SLING, 0, 20, 5, 2, 2, 0, "")
-p_Kind("Hunting Bow",       #C_BOW, #T_I_BOW, 1, 110, 30, 2, 1, 0, "")
-p_Kind("Yew Longbow",       #C_BOW, #T_I_BOW, 8, 480, 40, 3, 1, 0, "")
-p_Kind("Hornbound Bow",     #C_BOW, #T_I_BOW, 14, 1500, 45, 4, 1, 0, "")
-p_Kind("Quilted Robe",      #C_BODY, #T_I_ROBE, 0, 25, 25, 3, 0, 0, "")
-p_Kind("Leather Jack",      #C_BODY, #T_I_LEATHER, 1, 90, 90, 8, 0, 0, "")
-p_Kind("Studded Leather",   #C_BODY, #T_I_LEATHER, 4, 200, 120, 13, 0, 0, "")
-p_Kind("Ring Mail",         #C_BODY, #T_I_MAIL, 7, 420, 230, 19, 0, 0, "")
-p_Kind("Banded Mail",       #C_BODY, #T_I_MAIL, 10, 800, 290, 26, 0, 0, "")
-p_Kind("Warden's Plate",    #C_BODY, #T_I_PLATE, 14, 1700, 360, 35, 0, 0, "")
-p_Kind("Moonsteel Coat",    #C_BODY, #T_I_PLATE, 18, 4200, 160, 40, 0, 0, "")
-p_Kind("Buckler",           #C_SHIELD, #T_I_SHIELD, 1, 50, 40, 4, 0, 0, "")
-p_Kind("Oak Shield",        #C_SHIELD, #T_I_SHIELD, 6, 220, 90, 9, 0, 0, "")
-p_Kind("Steel Shield",      #C_SHIELD, #T_I_SHIELD, 12, 700, 130, 14, 0, 0, "")
-p_Kind("Leather Cap",       #C_HELM, #T_I_HELM, 1, 25, 12, 2, 0, 0, "")
-p_Kind("Miner's Helm",      #C_HELM, #T_I_HELM, 4, 120, 40, 5, 0, 0, "")
-p_Kind("Visored Helm",      #C_HELM, #T_I_HELM, 11, 450, 60, 9, 0, 0, "")
-p_Kind("Work Gloves",       #C_GLOVES, #T_I_GLOVES, 1, 20, 5, 1, 0, 0, "")
-p_Kind("Steel Gauntlets",   #C_GLOVES, #T_I_GLOVES, 9, 280, 25, 5, 0, 0, "")
-p_Kind("Soft Boots",        #C_BOOTS, #T_I_BOOTS, 0, 18, 15, 2, 0, 0, "")
-p_Kind("Hobnail Boots",     #C_BOOTS, #T_I_BOOTS, 6, 120, 40, 5, 0, 0, "")
-p_Kind("Ring of Bark",      #C_RING, #T_I_RING, 3, 350, 2, 8, 0, 0, "ward")
-p_Kind("Ring of Slow Bread",#C_RING, #T_I_RING, 2, 250, 2, 0, 0, 0, "slowfood")
-p_Kind("Ring of Open Hands",#C_RING, #T_I_RING, 7, 900, 2, 0, 0, 0, "freeact")
-p_Kind("Ring of the Ox",    #C_RING, #T_I_RING, 9, 1100, 2, 3, 0, 0, "might")
-p_Kind("Ring of Mending",   #C_RING, #T_I_RING, 11, 1600, 2, 0, 0, 0, "regen")
-p_Kind("Ring of Hurry",     #C_RING, #T_I_RING, 17, 6500, 2, 4, 0, 0, "speed")
-p_Kind("Amulet of Watching",#C_AMULET, #T_I_AMULET, 8, 1200, 3, 0, 0, 0, "seeing")
-p_Kind("Amulet of the Kiln",#C_AMULET, #T_I_AMULET, 6, 700, 3, 0, 0, 0, "nofire")
-p_Kind("Amulet of the Thaw",#C_AMULET, #T_I_AMULET, 6, 700, 3, 0, 0, 0, "nocold")
-p_Kind("Amulet of Quiet Lungs",#C_AMULET, #T_I_AMULET, 5, 500, 3, 0, 0, 0, "nopoison")
-p_Kind("Pitch Torch",       #C_LIGHT, #T_I_TORCH, 0, 3, 25, 2, 2500, 0, "")
-p_Kind("Brass Lantern",     #C_LIGHT, #T_I_LANTERN, 3, 140, 40, 3, 9000, 0, "")
-p_Kind("Wickless Lamp",     #C_LIGHT, #T_I_LANTERN, 14, 3000, 30, 4, 0, 0, "")
-p_Kind("Arrow",             #C_AMMO, #T_I_ARROW, 0, 1, 2, 1, 7, 1, "")
-p_Kind("Barbed Arrow",      #C_AMMO, #T_I_ARROW, 7, 4, 2, 2, 6, 1, "")
-p_Kind("Sling Stone",       #C_AMMO, #T_I_STONE, 0, 1, 3, 1, 5, 2, "")
-p_Kind("Lead Shot",         #C_AMMO, #T_I_STONE, 5, 3, 4, 2, 4, 2, "")
-p_Kind("Mending",           #C_POTION, #T_I_POTION0, 0, 22, 4, 0, 0, 20, "heal")
-p_Kind("Greater Mending",   #C_POTION, #T_I_POTION0, 5, 110, 4, 0, 0, 70, "heal")
-p_Kind("Whole Health",      #C_POTION, #T_I_POTION0, 13, 550, 4, 0, 0, 350, "healall")
-p_Kind("Clear Water",       #C_POTION, #T_I_POTION0, 1, 30, 4, 0, 0, 0, "cure")
-p_Kind("Deep Breath",       #C_POTION, #T_I_POTION0, 4, 120, 4, 0, 0, 40, "mana")
-p_Kind("Quicksilver Legs",  #C_POTION, #T_I_POTION0, 6, 90, 4, 0, 0, 25, "haste")
-p_Kind("Bold Heart",        #C_POTION, #T_I_POTION0, 2, 35, 4, 0, 0, 30, "hero")
-p_Kind("Hill Strength",     #C_POTION, #T_I_POTION0, 9, 500, 4, 0, 0, 0, "gain0")
-p_Kind("Bright Thought",    #C_POTION, #T_I_POTION0, 9, 500, 4, 0, 0, 1, "gain1")
-p_Kind("Steady Faith",      #C_POTION, #T_I_POTION0, 9, 500, 4, 0, 0, 2, "gain2")
-p_Kind("Cat's Feet",        #C_POTION, #T_I_POTION0, 9, 500, 4, 0, 0, 3, "gain3")
-p_Kind("Iron Belly",        #C_POTION, #T_I_POTION0, 9, 500, 4, 0, 0, 4, "gain4")
-p_Kind("Old Memories",      #C_POTION, #T_I_POTION0, 12, 900, 4, 0, 0, 0, "gainxp")
-p_Kind("Nettle Brew",       #C_POTION, #T_I_POTION0, 1, 0, 4, 0, 0, 12, "poison")
-p_Kind("Marsh Gin",         #C_POTION, #T_I_POTION0, 1, 5, 4, 0, 0, 12, "confuse")
-p_Kind("Pillow Syrup",      #C_POTION, #T_I_POTION0, 3, 0, 4, 0, 0, 6, "doze")
-p_Kind("Lamplight",         #C_SCROLL, #T_I_SCROLL, 0, 15, 1, 0, 0, 10, "light")
-p_Kind("Naming",            #C_SCROLL, #T_I_SCROLL, 0, 45, 1, 0, 0, 0, "identify")
-p_Kind("the Homeward Bell", #C_SCROLL, #T_I_SCROLL, 1, 110, 1, 0, 0, 0, "recall")
-p_Kind("Short Steps",       #C_SCROLL, #T_I_SCROLL, 1, 25, 1, 0, 0, 9, "blink")
-p_Kind("Long Steps",        #C_SCROLL, #T_I_SCROLL, 3, 60, 1, 0, 0, 0, "teleport")
-p_Kind("Cartography",       #C_SCROLL, #T_I_SCROLL, 3, 75, 1, 0, 0, 0, "mapping")
-p_Kind("Gold Fever",        #C_SCROLL, #T_I_SCROLL, 2, 35, 1, 0, 0, 0, "detgold")
-p_Kind("Edge Whetting",     #C_SCROLL, #T_I_SCROLL, 4, 160, 1, 0, 0, 0, "enchweap")
-p_Kind("Plate Hammering",   #C_SCROLL, #T_I_SCROLL, 4, 160, 1, 0, 0, 0, "encharm")
-p_Kind("Curse Lifting",     #C_SCROLL, #T_I_SCROLL, 3, 90, 1, 0, 0, 0, "uncurse")
-p_Kind("Daybreak",          #C_SCROLL, #T_I_SCROLL, 8, 240, 1, 0, 0, 55, "dawn")
-p_Kind("Night Company",     #C_SCROLL, #T_I_SCROLL, 3, 0, 1, 0, 0, 0, "summon")
-p_Kind("Loud Knocking",     #C_SCROLL, #T_I_SCROLL, 2, 0, 1, 0, 0, 0, "wake")
-p_Kind("Sparks",            #C_WAND, #T_I_WAND, 2, 180, 8, 8, 8, 14, "bolt_magic")
-p_Kind("Rime",              #C_WAND, #T_I_WAND, 6, 420, 8, 6, 6, 34, "bolt_cold")
-p_Kind("Cinders",           #C_WAND, #T_I_WAND, 9, 700, 8, 5, 5, 48, "bolt_fire")
-p_Kind("Lullabies",         #C_WAND, #T_I_WAND, 3, 200, 8, 7, 6, 0, "bolt_sleep")
-p_Kind("Rock Rot",          #C_WAND, #T_I_WAND, 5, 350, 8, 8, 6, 0, "dig")
-p_Kind("Furnaces",          #C_WAND, #T_I_WAND, 14, 1700, 8, 4, 4, 85, "ball_fire")
-p_Kind("Travel Loaf",       #C_FOOD, #T_I_FOOD, 0, 5, 8, 4500, 0, 0, "")
-p_Kind("Honey Cake",        #C_FOOD, #T_I_FOOD, 4, 18, 5, 7000, 0, 5, "heal")
-p_Kind("Flask of Lamp Oil", #C_OIL, #T_I_OIL, 0, 6, 10, 4500, 0, 0, "")
-p_Kind("gold",              #C_GOLD, #T_I_GOLD, 0, 1, 0, 0, 0, 0, "")
-p_Kind("Cave Garnet",       #C_GEM, #T_I_GEM, 3, 120, 1, 0, 0, 0, "")
-p_Kind("Deep Emerald",      #C_GEM, #T_I_GEM, 9, 480, 1, 0, 0, 0, "")
+p_Kind("Paring Dagger",     #HD_C_WEAPON, #HD_T_I_DAGGER, 0, 15, 12, 1, 4, 0, "")
+p_Kind("Walking Staff",     #HD_C_WEAPON, #HD_T_I_STAFF, 0, 12, 40, 1, 6, 0, "")
+p_Kind("Short Sword",       #HD_C_WEAPON, #HD_T_I_SWORD, 1, 60, 60, 1, 7, 0, "")
+p_Kind("Boar Spear",        #HD_C_WEAPON, #HD_T_I_SPEAR, 2, 75, 70, 1, 9, 0, "")
+p_Kind("Miner's Pick",      #HD_C_WEAPON, #HD_T_I_PICK, 1, 90, 110, 1, 7, 3, "")
+p_Kind("Knobbed Mace",      #HD_C_WEAPON, #HD_T_I_MACE, 4, 140, 110, 2, 5, 0, "")
+p_Kind("Watch Sword",       #HD_C_WEAPON, #HD_T_I_SWORD, 5, 210, 100, 2, 6, 0, "")
+p_Kind("Timber Axe",        #HD_C_WEAPON, #HD_T_I_AXE, 7, 320, 150, 2, 8, 1, "")
+p_Kind("Deepdelver Pick",   #HD_C_WEAPON, #HD_T_I_PICK, 10, 600, 160, 2, 7, 7, "")
+p_Kind("Greatsword",        #HD_C_WEAPON, #HD_T_I_GREATSWORD, 11, 700, 190, 3, 7, 0, "")
+p_Kind("Moonsteel Blade",   #HD_C_WEAPON, #HD_T_I_GREATSWORD, 16, 1900, 120, 4, 6, 0, "")
+p_Kind("Shepherd's Sling",  #HD_C_BOW, #HD_T_I_SLING, 0, 20, 5, 2, 2, 0, "")
+p_Kind("Hunting Bow",       #HD_C_BOW, #HD_T_I_BOW, 1, 110, 30, 2, 1, 0, "")
+p_Kind("Yew Longbow",       #HD_C_BOW, #HD_T_I_BOW, 8, 480, 40, 3, 1, 0, "")
+p_Kind("Hornbound Bow",     #HD_C_BOW, #HD_T_I_BOW, 14, 1500, 45, 4, 1, 0, "")
+p_Kind("Quilted Robe",      #HD_C_BODY, #HD_T_I_ROBE, 0, 25, 25, 3, 0, 0, "")
+p_Kind("Leather Jack",      #HD_C_BODY, #HD_T_I_LEATHER, 1, 90, 90, 8, 0, 0, "")
+p_Kind("Studded Leather",   #HD_C_BODY, #HD_T_I_LEATHER, 4, 200, 120, 13, 0, 0, "")
+p_Kind("Ring Mail",         #HD_C_BODY, #HD_T_I_MAIL, 7, 420, 230, 19, 0, 0, "")
+p_Kind("Banded Mail",       #HD_C_BODY, #HD_T_I_MAIL, 10, 800, 290, 26, 0, 0, "")
+p_Kind("Warden's Plate",    #HD_C_BODY, #HD_T_I_PLATE, 14, 1700, 360, 35, 0, 0, "")
+p_Kind("Moonsteel Coat",    #HD_C_BODY, #HD_T_I_PLATE, 18, 4200, 160, 40, 0, 0, "")
+p_Kind("Buckler",           #HD_C_SHIELD, #HD_T_I_SHIELD, 1, 50, 40, 4, 0, 0, "")
+p_Kind("Oak Shield",        #HD_C_SHIELD, #HD_T_I_SHIELD, 6, 220, 90, 9, 0, 0, "")
+p_Kind("Steel Shield",      #HD_C_SHIELD, #HD_T_I_SHIELD, 12, 700, 130, 14, 0, 0, "")
+p_Kind("Leather Cap",       #HD_C_HELM, #HD_T_I_HELM, 1, 25, 12, 2, 0, 0, "")
+p_Kind("Miner's Helm",      #HD_C_HELM, #HD_T_I_HELM, 4, 120, 40, 5, 0, 0, "")
+p_Kind("Visored Helm",      #HD_C_HELM, #HD_T_I_HELM, 11, 450, 60, 9, 0, 0, "")
+p_Kind("Work Gloves",       #HD_C_GLOVES, #HD_T_I_GLOVES, 1, 20, 5, 1, 0, 0, "")
+p_Kind("Steel Gauntlets",   #HD_C_GLOVES, #HD_T_I_GLOVES, 9, 280, 25, 5, 0, 0, "")
+p_Kind("Soft Boots",        #HD_C_BOOTS, #HD_T_I_BOOTS, 0, 18, 15, 2, 0, 0, "")
+p_Kind("Hobnail Boots",     #HD_C_BOOTS, #HD_T_I_BOOTS, 6, 120, 40, 5, 0, 0, "")
+p_Kind("Ring of Bark",      #HD_C_RING, #HD_T_I_RING, 3, 350, 2, 8, 0, 0, "ward")
+p_Kind("Ring of Slow Bread",#HD_C_RING, #HD_T_I_RING, 2, 250, 2, 0, 0, 0, "slowfood")
+p_Kind("Ring of Open Hands",#HD_C_RING, #HD_T_I_RING, 7, 900, 2, 0, 0, 0, "freeact")
+p_Kind("Ring of the Ox",    #HD_C_RING, #HD_T_I_RING, 9, 1100, 2, 3, 0, 0, "might")
+p_Kind("Ring of Mending",   #HD_C_RING, #HD_T_I_RING, 11, 1600, 2, 0, 0, 0, "regen")
+p_Kind("Ring of Hurry",     #HD_C_RING, #HD_T_I_RING, 17, 6500, 2, 4, 0, 0, "speed")
+p_Kind("Amulet of Watching",#HD_C_AMULET, #HD_T_I_AMULET, 8, 1200, 3, 0, 0, 0, "seeing")
+p_Kind("Amulet of the Kiln",#HD_C_AMULET, #HD_T_I_AMULET, 6, 700, 3, 0, 0, 0, "nofire")
+p_Kind("Amulet of the Thaw",#HD_C_AMULET, #HD_T_I_AMULET, 6, 700, 3, 0, 0, 0, "nocold")
+p_Kind("Amulet of Quiet Lungs",#HD_C_AMULET, #HD_T_I_AMULET, 5, 500, 3, 0, 0, 0, "nopoison")
+p_Kind("Pitch Torch",       #HD_C_LIGHT, #HD_T_I_TORCH, 0, 3, 25, 2, 2500, 0, "")
+p_Kind("Brass Lantern",     #HD_C_LIGHT, #HD_T_I_LANTERN, 3, 140, 40, 3, 9000, 0, "")
+p_Kind("Wickless Lamp",     #HD_C_LIGHT, #HD_T_I_LANTERN, 14, 3000, 30, 4, 0, 0, "")
+p_Kind("Arrow",             #HD_C_AMMO, #HD_T_I_ARROW, 0, 1, 2, 1, 7, 1, "")
+p_Kind("Barbed Arrow",      #HD_C_AMMO, #HD_T_I_ARROW, 7, 4, 2, 2, 6, 1, "")
+p_Kind("Sling Stone",       #HD_C_AMMO, #HD_T_I_STONE, 0, 1, 3, 1, 5, 2, "")
+p_Kind("Lead Shot",         #HD_C_AMMO, #HD_T_I_STONE, 5, 3, 4, 2, 4, 2, "")
+p_Kind("Mending",           #HD_C_POTION, #HD_T_I_POTION0, 0, 22, 4, 0, 0, 20, "heal")
+p_Kind("Greater Mending",   #HD_C_POTION, #HD_T_I_POTION0, 5, 110, 4, 0, 0, 70, "heal")
+p_Kind("Whole Health",      #HD_C_POTION, #HD_T_I_POTION0, 13, 550, 4, 0, 0, 350, "healall")
+p_Kind("Clear Water",       #HD_C_POTION, #HD_T_I_POTION0, 1, 30, 4, 0, 0, 0, "cure")
+p_Kind("Deep Breath",       #HD_C_POTION, #HD_T_I_POTION0, 4, 120, 4, 0, 0, 40, "mana")
+p_Kind("Quicksilver Legs",  #HD_C_POTION, #HD_T_I_POTION0, 6, 90, 4, 0, 0, 25, "haste")
+p_Kind("Bold Heart",        #HD_C_POTION, #HD_T_I_POTION0, 2, 35, 4, 0, 0, 30, "hero")
+p_Kind("Hill Strength",     #HD_C_POTION, #HD_T_I_POTION0, 9, 500, 4, 0, 0, 0, "gain0")
+p_Kind("Bright Thought",    #HD_C_POTION, #HD_T_I_POTION0, 9, 500, 4, 0, 0, 1, "gain1")
+p_Kind("Steady Faith",      #HD_C_POTION, #HD_T_I_POTION0, 9, 500, 4, 0, 0, 2, "gain2")
+p_Kind("Cat's Feet",        #HD_C_POTION, #HD_T_I_POTION0, 9, 500, 4, 0, 0, 3, "gain3")
+p_Kind("Iron Belly",        #HD_C_POTION, #HD_T_I_POTION0, 9, 500, 4, 0, 0, 4, "gain4")
+p_Kind("Old Memories",      #HD_C_POTION, #HD_T_I_POTION0, 12, 900, 4, 0, 0, 0, "gainxp")
+p_Kind("Nettle Brew",       #HD_C_POTION, #HD_T_I_POTION0, 1, 0, 4, 0, 0, 12, "poison")
+p_Kind("Marsh Gin",         #HD_C_POTION, #HD_T_I_POTION0, 1, 5, 4, 0, 0, 12, "confuse")
+p_Kind("Pillow Syrup",      #HD_C_POTION, #HD_T_I_POTION0, 3, 0, 4, 0, 0, 6, "doze")
+p_Kind("Lamplight",         #HD_C_SCROLL, #HD_T_I_SCROLL, 0, 15, 1, 0, 0, 10, "light")
+p_Kind("Naming",            #HD_C_SCROLL, #HD_T_I_SCROLL, 0, 45, 1, 0, 0, 0, "identify")
+p_Kind("the Homeward Bell", #HD_C_SCROLL, #HD_T_I_SCROLL, 1, 110, 1, 0, 0, 0, "recall")
+p_Kind("Short Steps",       #HD_C_SCROLL, #HD_T_I_SCROLL, 1, 25, 1, 0, 0, 9, "blink")
+p_Kind("Long Steps",        #HD_C_SCROLL, #HD_T_I_SCROLL, 3, 60, 1, 0, 0, 0, "teleport")
+p_Kind("Cartography",       #HD_C_SCROLL, #HD_T_I_SCROLL, 3, 75, 1, 0, 0, 0, "mapping")
+p_Kind("Gold Fever",        #HD_C_SCROLL, #HD_T_I_SCROLL, 2, 35, 1, 0, 0, 0, "detgold")
+p_Kind("Edge Whetting",     #HD_C_SCROLL, #HD_T_I_SCROLL, 4, 160, 1, 0, 0, 0, "enchweap")
+p_Kind("Plate Hammering",   #HD_C_SCROLL, #HD_T_I_SCROLL, 4, 160, 1, 0, 0, 0, "encharm")
+p_Kind("Curse Lifting",     #HD_C_SCROLL, #HD_T_I_SCROLL, 3, 90, 1, 0, 0, 0, "uncurse")
+p_Kind("Daybreak",          #HD_C_SCROLL, #HD_T_I_SCROLL, 8, 240, 1, 0, 0, 55, "dawn")
+p_Kind("Night Company",     #HD_C_SCROLL, #HD_T_I_SCROLL, 3, 0, 1, 0, 0, 0, "summon")
+p_Kind("Loud Knocking",     #HD_C_SCROLL, #HD_T_I_SCROLL, 2, 0, 1, 0, 0, 0, "wake")
+p_Kind("Sparks",            #HD_C_WAND, #HD_T_I_WAND, 2, 180, 8, 8, 8, 14, "bolt_magic")
+p_Kind("Rime",              #HD_C_WAND, #HD_T_I_WAND, 6, 420, 8, 6, 6, 34, "bolt_cold")
+p_Kind("Cinders",           #HD_C_WAND, #HD_T_I_WAND, 9, 700, 8, 5, 5, 48, "bolt_fire")
+p_Kind("Lullabies",         #HD_C_WAND, #HD_T_I_WAND, 3, 200, 8, 7, 6, 0, "bolt_sleep")
+p_Kind("Rock Rot",          #HD_C_WAND, #HD_T_I_WAND, 5, 350, 8, 8, 6, 0, "dig")
+p_Kind("Furnaces",          #HD_C_WAND, #HD_T_I_WAND, 14, 1700, 8, 4, 4, 85, "ball_fire")
+p_Kind("Travel Loaf",       #HD_C_FOOD, #HD_T_I_FOOD, 0, 5, 8, 4500, 0, 0, "")
+p_Kind("Honey Cake",        #HD_C_FOOD, #HD_T_I_FOOD, 4, 18, 5, 7000, 0, 5, "heal")
+p_Kind("Flask of Lamp Oil", #HD_C_OIL, #HD_T_I_OIL, 0, 6, 10, 4500, 0, 0, "")
+p_Kind("gold",              #HD_C_GOLD, #HD_T_I_GOLD, 0, 1, 0, 0, 0, 0, "")
+p_Kind("Cave Garnet",       #HD_C_GEM, #HD_T_I_GEM, 3, 120, 1, 0, 0, 0, "")
+p_Kind("Deep Emerald",      #HD_C_GEM, #HD_T_I_GEM, 9, 480, 1, 0, 0, 0, "")
 
 Function p_KindByName(name)
    For Local i = 0 To ListItems(kinds) - 1
@@ -245,43 +196,43 @@ Function p_Mon(name, tile, lv, hn, hs, spd, ac, dn, ds, hits, eff, spell, freq, 
    InsertItem(mons, r)
 EndFunction
 
-p_Mon("Cellar Rat",       #T_M_RAT, 1, 1, 5, 10, 4, 1, 3, 1, "", "", 0, "", 2, "It has eaten better than you this winter.")
-p_Mon("Pale Grub",        #T_M_GRUB, 1, 2, 4, 6, 2, 1, 4, 1, "", "", 0, "", 2, "Soft, blind and surprisingly bitey.")
-p_Mon("Wick Moth",        #T_M_MOTH, 1, 1, 4, 13, 8, 1, 1, 1, "snuff", "", 0, "e", 3, "Drinks the light out of lamps.")
-p_Mon("Tin Beetle",       #T_M_BEETLE, 2, 2, 6, 8, 18, 1, 5, 1, "", "", 0, "", 5, "Miners once wore the shells as buttons.")
-p_Mon("Candle Thief",     #T_M_THIEF, 2, 2, 6, 11, 10, 1, 4, 1, "steal", "", 0, "to", 7, "Takes your purse and wishes you a good evening.")
-p_Mon("Soot Bat",         #T_M_BAT, 3, 2, 5, 18, 12, 1, 4, 1, "", "", 0, "e", 7, "A scrap of chimney with teeth.")
-p_Mon("Gloomcap",         #T_M_GLOOMCAP, 3, 4, 5, 10, 4, 1, 5, 1, "confuse", "", 0, "si", 7, "Its spores make the walls seem friendly.")
-p_Mon("Knocker",          #T_M_KNOCKER, 4, 3, 6, 10, 14, 1, 8, 1, "", "", 0, "pot", 9, "The tapping in the walls was never the timbers.")
-p_Mon("Lint Louse",       #T_M_LOUSE, 5, 1, 5, 11, 8, 1, 2, 1, "", "", 0, "b", 2, "There is never just one.")
-p_Mon("Drip Slime",       #T_M_SLIME, 5, 5, 6, 7, 6, 1, 8, 1, "acid", "", 0, "", 12, "It is slowly eating the mine, and is open to dessert.")
-p_Mon("Slag Hound",       #T_M_SLAGHOUND, 6, 3, 7, 13, 16, 1, 8, 1, "", "", 0, "p", 14, "Furnace-bred. They hunt together.")
-p_Mon("Knocker Shotfirer",#T_M_SHOTFIRER, 6, 4, 6, 10, 15, 1, 7, 1, "", "stone", 4, "to", 16, "Throws first and lights the fuse second.")
-p_Mon("Needle Spider",    #T_M_SPIDER, 7, 4, 7, 12, 20, 1, 7, 2, "poison", "", 0, "", 20, "Legs like knitting, and it is knitting you.")
-p_Mon("Rattlebones",      #T_M_BONES, 7, 5, 8, 10, 22, 1, 10, 1, "", "", 0, "uico", 20, "A miner still working his last shift.")
-p_Mon("Lantern Wisp",     #T_M_WISP, 8, 4, 7, 15, 26, 1, 6, 1, "blind", "blink", 6, "eif", 24, "Follow it and nobody will follow you.")
-p_Mon("Cave Adder",       #T_M_ADDER, 8, 5, 7, 11, 28, 1, 10, 1, "poison", "", 0, "", 24, "Patient, and bright as a warning.")
-p_Mon("Salt Golem",       #T_M_SALTGOLEM, 9, 8, 9, 7, 34, 2, 9, 1, "", "", 0, "ifc", 34, "Swept together by something that wanted company.")
-p_Mon("Ember Slime",      #T_M_EMBERSLIME, 9, 7, 7, 8, 14, 2, 6, 1, "fire", "", 0, "f", 32, "A puddle of bad temper.")
-p_Mon("Hexer",            #T_M_HEXER, 10, 6, 7, 10, 22, 1, 8, 1, "", "hex", 3, "to", 45, "Knows your name and mispronounces it on purpose.")
-p_Mon("Hungry Coffer",    #T_M_MIMIC, 10, 9, 8, 11, 30, 2, 9, 2, "", "", 0, "sit", 50, "Most chests are not this pleased to see you.")
-p_Mon("Frost Hound",      #T_M_FROSTHOUND, 11, 6, 7, 13, 26, 2, 5, 1, "cold", "breath_cold", 9, "pc", 48, "Its breath settles as snow.")
-p_Mon("Grave Digger",     #T_M_DIGGER, 11, 10, 8, 9, 26, 2, 8, 1, "", "", 0, "udoi", 48, "Walls are only a suggestion to him.")
-p_Mon("Staring Orb",      #T_M_ORB, 12, 11, 8, 9, 16, 1, 6, 1, "hold", "gaze", 4, "si", 60, "It has not blinked since the mine opened.")
-p_Mon("Weeping Shade",    #T_M_SHADE, 13, 8, 8, 11, 34, 2, 6, 1, "drain", "", 0, "ugicot", 85, "It remembers being warm and wants yours.")
-p_Mon("Iron Knocker",     #T_M_IRONKNOCKER, 13, 10, 9, 10, 48, 2, 9, 1, "", "", 0, "pot", 72, "Drilled, armoured and very organised.")
-p_Mon("Cinder Drake",     #T_M_CINDERDRAKE, 14, 14, 9, 11, 42, 2, 10, 2, "", "breath_fire", 8, "ft", 130, "Young, proud and full of fire.")
-p_Mon("Widow Spider",     #T_M_WIDOW, 14, 10, 8, 14, 38, 2, 7, 2, "poison", "", 0, "", 95, "She wears the mourning in advance.")
-p_Mon("Bone Captain",     #T_M_CAPTAIN, 15, 14, 9, 10, 48, 3, 8, 1, "", "summon", 9, "ucotin", 230, "The crew went down with him. They still take orders.")
-p_Mon("Basalt Golem",     #T_M_BASALT, 16, 18, 10, 8, 58, 4, 8, 1, "", "", 0, "ifc", 150, "Older than the mine and unimpressed by it.")
-p_Mon("Storm Wisp",       #T_M_STORMWISP, 16, 9, 9, 17, 46, 2, 7, 1, "", "spark", 4, "ei", 150, "A thundercloud that lost its sky.")
-p_Mon("Deep Hexer",       #T_M_DEEPHEXER, 17, 12, 9, 11, 40, 2, 7, 1, "", "deephex", 3, "to", 220, "Speaks for the thing at the bottom.")
-p_Mon("Rime Drake",       #T_M_RIMEDRAKE, 17, 18, 10, 11, 52, 3, 9, 2, "", "breath_cold", 8, "ct", 260, "Winter with wings.")
-p_Mon("Empty Warden",     #T_M_EMPTYWARDEN, 18, 18, 10, 11, 66, 4, 8, 2, "", "", 0, "uitco", 270, "The armour kept its oath. Nobody is in it.")
-p_Mon("Night Adder",      #T_M_NIGHTADDER, 18, 14, 9, 15, 50, 3, 8, 1, "poison", "", 0, "", 210, "You hear it only when it wants you to.")
-p_Mon("Acolyte of the Unlit", #T_M_ACOLYTE, 19, 15, 9, 11, 48, 3, 7, 1, "snuff", "deephex", 4, "pto", 260, "Carries a candle that burns black.")
-p_Mon("Elder Cinder Drake", #T_M_ELDERDRAKE, 19, 28, 11, 12, 62, 4, 10, 2, "", "breath_fire", 7, "ft", 520, "The furnace the others were lit from.")
-p_Mon("Old Pinch",        #T_M_PINCH, 5, 8, 8, 13, 22, 1, 8, 2, "steal", "", 0, "tno", 60, "Every thief in Candlewick owes him money.")
-p_Mon("Foreman Grist",    #T_M_GRIST, 8, 14, 9, 11, 30, 2, 9, 2, "", "summon", 12, "tno", 160, "He still docks pay for lateness, breathing and dying.")
-p_Mon("Mother Needle",    #T_M_NEEDLE, 13, 20, 10, 13, 44, 3, 7, 2, "poison", "", 0, "tni", 420, "Every web in the dark leads back to her.")
-p_Mon("Ummoth, the Unlit",#T_M_UMMOTH, 20, 60, 14, 13, 72, 5, 9, 2, "drain", "unlit", 4, "ntifcg", 5000, "The dark under the dark. It was asleep until we dug.")
+p_Mon("Cellar Rat",       #HD_T_M_RAT, 1, 1, 5, 10, 4, 1, 3, 1, "", "", 0, "", 2, "It has eaten better than you this winter.")
+p_Mon("Pale Grub",        #HD_T_M_GRUB, 1, 2, 4, 6, 2, 1, 4, 1, "", "", 0, "", 2, "Soft, blind and surprisingly bitey.")
+p_Mon("Wick Moth",        #HD_T_M_MOTH, 1, 1, 4, 13, 8, 1, 1, 1, "snuff", "", 0, "e", 3, "Drinks the light out of lamps.")
+p_Mon("Tin Beetle",       #HD_T_M_BEETLE, 2, 2, 6, 8, 18, 1, 5, 1, "", "", 0, "", 5, "Miners once wore the shells as buttons.")
+p_Mon("Candle Thief",     #HD_T_M_THIEF, 2, 2, 6, 11, 10, 1, 4, 1, "steal", "", 0, "to", 7, "Takes your purse and wishes you a good evening.")
+p_Mon("Soot Bat",         #HD_T_M_BAT, 3, 2, 5, 18, 12, 1, 4, 1, "", "", 0, "e", 7, "A scrap of chimney with teeth.")
+p_Mon("Gloomcap",         #HD_T_M_GLOOMCAP, 3, 4, 5, 10, 4, 1, 5, 1, "confuse", "", 0, "si", 7, "Its spores make the walls seem friendly.")
+p_Mon("Knocker",          #HD_T_M_KNOCKER, 4, 3, 6, 10, 14, 1, 8, 1, "", "", 0, "pot", 9, "The tapping in the walls was never the timbers.")
+p_Mon("Lint Louse",       #HD_T_M_LOUSE, 5, 1, 5, 11, 8, 1, 2, 1, "", "", 0, "b", 2, "There is never just one.")
+p_Mon("Drip Slime",       #HD_T_M_SLIME, 5, 5, 6, 7, 6, 1, 8, 1, "acid", "", 0, "", 12, "It is slowly eating the mine, and is open to dessert.")
+p_Mon("Slag Hound",       #HD_T_M_SLAGHOUND, 6, 3, 7, 13, 16, 1, 8, 1, "", "", 0, "p", 14, "Furnace-bred. They hunt together.")
+p_Mon("Knocker Shotfirer",#HD_T_M_SHOTFIRER, 6, 4, 6, 10, 15, 1, 7, 1, "", "stone", 4, "to", 16, "Throws first and lights the fuse second.")
+p_Mon("Needle Spider",    #HD_T_M_SPIDER, 7, 4, 7, 12, 20, 1, 7, 2, "poison", "", 0, "", 20, "Legs like knitting, and it is knitting you.")
+p_Mon("Rattlebones",      #HD_T_M_BONES, 7, 5, 8, 10, 22, 1, 10, 1, "", "", 0, "uico", 20, "A miner still working his last shift.")
+p_Mon("Lantern Wisp",     #HD_T_M_WISP, 8, 4, 7, 15, 26, 1, 6, 1, "blind", "blink", 6, "eif", 24, "Follow it and nobody will follow you.")
+p_Mon("Cave Adder",       #HD_T_M_ADDER, 8, 5, 7, 11, 28, 1, 10, 1, "poison", "", 0, "", 24, "Patient, and bright as a warning.")
+p_Mon("Salt Golem",       #HD_T_M_SALTGOLEM, 9, 8, 9, 7, 34, 2, 9, 1, "", "", 0, "ifc", 34, "Swept together by something that wanted company.")
+p_Mon("Ember Slime",      #HD_T_M_EMBERSLIME, 9, 7, 7, 8, 14, 2, 6, 1, "fire", "", 0, "f", 32, "A puddle of bad temper.")
+p_Mon("Hexer",            #HD_T_M_HEXER, 10, 6, 7, 10, 22, 1, 8, 1, "", "hex", 3, "to", 45, "Knows your name and mispronounces it on purpose.")
+p_Mon("Hungry Coffer",    #HD_T_M_MIMIC, 10, 9, 8, 11, 30, 2, 9, 2, "", "", 0, "sit", 50, "Most chests are not this pleased to see you.")
+p_Mon("Frost Hound",      #HD_T_M_FROSTHOUND, 11, 6, 7, 13, 26, 2, 5, 1, "cold", "breath_cold", 9, "pc", 48, "Its breath settles as snow.")
+p_Mon("Grave Digger",     #HD_T_M_DIGGER, 11, 10, 8, 9, 26, 2, 8, 1, "", "", 0, "udoi", 48, "Walls are only a suggestion to him.")
+p_Mon("Staring Orb",      #HD_T_M_ORB, 12, 11, 8, 9, 16, 1, 6, 1, "hold", "gaze", 4, "si", 60, "It has not blinked since the mine opened.")
+p_Mon("Weeping Shade",    #HD_T_M_SHADE, 13, 8, 8, 11, 34, 2, 6, 1, "drain", "", 0, "ugicot", 85, "It remembers being warm and wants yours.")
+p_Mon("Iron Knocker",     #HD_T_M_IRONKNOCKER, 13, 10, 9, 10, 48, 2, 9, 1, "", "", 0, "pot", 72, "Drilled, armoured and very organised.")
+p_Mon("Cinder Drake",     #HD_T_M_CINDERDRAKE, 14, 14, 9, 11, 42, 2, 10, 2, "", "breath_fire", 8, "ft", 130, "Young, proud and full of fire.")
+p_Mon("Widow Spider",     #HD_T_M_WIDOW, 14, 10, 8, 14, 38, 2, 7, 2, "poison", "", 0, "", 95, "She wears the mourning in advance.")
+p_Mon("Bone Captain",     #HD_T_M_CAPTAIN, 15, 14, 9, 10, 48, 3, 8, 1, "", "summon", 9, "ucotin", 230, "The crew went down with him. They still take orders.")
+p_Mon("Basalt Golem",     #HD_T_M_BASALT, 16, 18, 10, 8, 58, 4, 8, 1, "", "", 0, "ifc", 150, "Older than the mine and unimpressed by it.")
+p_Mon("Storm Wisp",       #HD_T_M_STORMWISP, 16, 9, 9, 17, 46, 2, 7, 1, "", "spark", 4, "ei", 150, "A thundercloud that lost its sky.")
+p_Mon("Deep Hexer",       #HD_T_M_DEEPHEXER, 17, 12, 9, 11, 40, 2, 7, 1, "", "deephex", 3, "to", 220, "Speaks for the thing at the bottom.")
+p_Mon("Rime Drake",       #HD_T_M_RIMEDRAKE, 17, 18, 10, 11, 52, 3, 9, 2, "", "breath_cold", 8, "ct", 260, "Winter with wings.")
+p_Mon("Empty Warden",     #HD_T_M_EMPTYWARDEN, 18, 18, 10, 11, 66, 4, 8, 2, "", "", 0, "uitco", 270, "The armour kept its oath. Nobody is in it.")
+p_Mon("Night Adder",      #HD_T_M_NIGHTADDER, 18, 14, 9, 15, 50, 3, 8, 1, "poison", "", 0, "", 210, "You hear it only when it wants you to.")
+p_Mon("Acolyte of the Unlit", #HD_T_M_ACOLYTE, 19, 15, 9, 11, 48, 3, 7, 1, "snuff", "deephex", 4, "pto", 260, "Carries a candle that burns black.")
+p_Mon("Elder Cinder Drake", #HD_T_M_ELDERDRAKE, 19, 28, 11, 12, 62, 4, 10, 2, "", "breath_fire", 7, "ft", 520, "The furnace the others were lit from.")
+p_Mon("Old Pinch",        #HD_T_M_PINCH, 5, 8, 8, 13, 22, 1, 8, 2, "steal", "", 0, "tno", 60, "Every thief in Candlewick owes him money.")
+p_Mon("Foreman Grist",    #HD_T_M_GRIST, 8, 14, 9, 11, 30, 2, 9, 2, "", "summon", 12, "tno", 160, "He still docks pay for lateness, breathing and dying.")
+p_Mon("Mother Needle",    #HD_T_M_NEEDLE, 13, 20, 10, 13, 44, 3, 7, 2, "poison", "", 0, "tni", 420, "Every web in the dark leads back to her.")
+p_Mon("Ummoth, the Unlit",#HD_T_M_UMMOTH, 20, 60, 14, 13, 72, 5, 9, 2, "drain", "unlit", 4, "ntifcg", 5000, "The dark under the dark. It was asleep until we dug.")

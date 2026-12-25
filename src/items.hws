@@ -6,8 +6,8 @@
 Function p_NewItem(k, n)
    Local it = {k = k, n = n, th = 0, td = 0, ac = 0, ego = 0, id = 0, cur = 0, ch = 0, x = 0, y = 0}
    Local q = kinds[k]
-   If q.cat = #C_LIGHT Then it.ch = q.b
-   If q.cat = #C_WAND Then it.ch = q.a + p_R(q.b)
+   If q.cat = #HD_C_LIGHT Then it.ch = q.b
+   If q.cat = #HD_C_WAND Then it.ch = q.a + p_R(q.b)
    Return(it)
 EndFunction
 
@@ -27,10 +27,10 @@ Function p_RandomItem(d, quality)
       Local q = kinds[k]
       Local lim = d + 1
       If p_R(12) = 0 Then lim = d + 6
-      If (q.lv <= lim) And (q.cat <> #C_GOLD)
+      If (q.lv <= lim) And (q.cat <> #HD_C_GOLD)
          ; favour consumables, and drop outgrown gear
          Local keep = 100
-         If q.cat <= #C_BOOTS
+         If q.cat <= #HD_C_BOOTS
             keep = 55
             If q.lv < d - 7 Then keep = 12
          EndIf
@@ -39,13 +39,13 @@ Function p_RandomItem(d, quality)
    Next
    Local q = kinds[k]
    Local it = p_NewItem(k, 1)
-   If q.cat = #C_AMMO Then it.n = 10 + p_R(20)
-   If (q.cat = #C_FOOD) Or (q.cat = #C_OIL) Then it.n = 1 + p_R(3)
-   If q.cat <= #C_BOOTS
+   If q.cat = #HD_C_AMMO Then it.n = 10 + p_R(20)
+   If (q.cat = #HD_C_FOOD) Or (q.cat = #HD_C_OIL) Then it.n = 1 + p_R(3)
+   If q.cat <= #HD_C_BOOTS
       Local r = p_R(100) - quality * 25 - d
       If r < 30
          Local good = 1 + p_R(2 + Int(d / 4))
-         If q.cat <= #C_BOW
+         If q.cat <= #HD_C_BOW
             it.th = good
             it.td = 1 + p_R(2 + Int(d / 4))
          Else
@@ -54,7 +54,7 @@ Function p_RandomItem(d, quality)
          If p_R(100) < 12 + d + quality * 20 Then p_AddEgo(it, d)
       ElseIf (r > 86) And (quality = 0)
          it.cur = 1
-         If q.cat <= #C_BOW
+         If q.cat <= #HD_C_BOW
             it.th = -1 - p_R(5)
             it.td = -1 - p_R(5)
          Else
@@ -68,11 +68,11 @@ EndFunction
 Function p_AddEgo(it, d)
    Local cat = kinds[it.k].cat
    Local e = 0
-   If cat = #C_WEAPON Then e = 1 + p_R(3)
-   If (cat = #C_BODY) Or (cat = #C_SHIELD) Then e = 4 + p_R(2)
-   If cat = #C_BOOTS Then e = 6
-   If cat = #C_HELM Then e = 7
-   If cat = #C_GLOVES Then e = 8
+   If cat = #HD_C_WEAPON Then e = 1 + p_R(3)
+   If (cat = #HD_C_BODY) Or (cat = #HD_C_SHIELD) Then e = 4 + p_R(2)
+   If cat = #HD_C_BOOTS Then e = 6
+   If cat = #HD_C_HELM Then e = 7
+   If cat = #HD_C_GLOVES Then e = 8
    If ego[e].lv <= d + 3 Then it.ego = e
 EndFunction
 
@@ -86,13 +86,13 @@ Function p_Flavours()
       Local q = kinds[i]
       known[i] = 1
       look[i] = 0
-      If (q.cat = #C_POTION) Or (q.cat = #C_SCROLL) Or (q.cat = #C_WAND) Then known[i] = 0
-      If q.cat = #C_POTION
+      If (q.cat = #HD_C_POTION) Or (q.cat = #HD_C_SCROLL) Or (q.cat = #HD_C_WAND) Then known[i] = 0
+      If q.cat = #HD_C_POTION
          look[i] = pn
          pn = pn + 1
       EndIf
-      If q.cat = #C_SCROLL Then look[i] = p_R(16) + 16 * p_R(16) + 256 * p_R(16)
-      If q.cat = #C_WAND
+      If q.cat = #HD_C_SCROLL Then look[i] = p_R(16) + 16 * p_R(16) + 256 * p_R(16)
+      If q.cat = #HD_C_WAND
          look[i] = wn % 10
          wn = wn + 3
       EndIf
@@ -105,7 +105,7 @@ EndFunction
 
 Function p_ItemTile(it)
    Local q = kinds[it.k]
-   If q.cat = #C_POTION Then Return(#T_I_POTION0 + look[it.k] % 8)
+   If q.cat = #HD_C_POTION Then Return(#HD_T_I_POTION0 + look[it.k] % 8)
    Return(q.tile)
 EndFunction
 
@@ -119,21 +119,21 @@ Function p_ItemName(it)
    Local s = ""
    Local many = ""
    If it.n > 1 Then many = "s"
-   If q.cat = #C_GOLD Then Return(it.n .. " gold")
-   If q.cat = #C_POTION
+   If q.cat = #HD_C_GOLD Then Return(it.n .. " gold")
+   If q.cat = #HD_C_POTION
       If known[it.k] = 1
          s = "Potion" .. many .. " of " .. q.name
       Else
          s = pottext[Int(look[it.k] / 8) % 3] .. potcolor[look[it.k] % 8] .. " Potion" .. many
       EndIf
-   ElseIf q.cat = #C_SCROLL
+   ElseIf q.cat = #HD_C_SCROLL
       If known[it.k] = 1
          s = "Scroll" .. many .. " of " .. q.name
       Else
          Local v = look[it.k]
          s = "Scroll" .. many .. " titled '" .. scrwords[v % 16] .. scrwords[Int(v / 16) % 16] .. " " .. scrwords[Int(v / 256) % 16] .. "'"
       EndIf
-   ElseIf q.cat = #C_WAND
+   ElseIf q.cat = #HD_C_WAND
       If known[it.k] = 1
          s = "Wand of " .. q.name
          If it.id = 1 Then s = s .. " (" .. it.ch .. " charges)"
@@ -143,7 +143,7 @@ Function p_ItemName(it)
    Else
       s = q.name
       If it.n > 1
-         If q.cat = #C_OIL
+         If q.cat = #HD_C_OIL
             s = "Flasks of Lamp Oil"
          ElseIf q.name = "Travel Loaf"
             s = "Travel Loaves"
@@ -155,11 +155,11 @@ Function p_ItemName(it)
       EndIf
       If it.id = 1
          If it.ego > 0 Then s = s .. " " .. ego[it.ego].name
-         If q.cat <= #C_BOW Then s = s .. " (" .. p_Signed(it.th) .. "," .. p_Signed(it.td) .. ")"
-         If (q.cat >= #C_BODY) And (q.cat <= #C_BOOTS) Then s = s .. " {" .. q.a .. "," .. p_Signed(it.ac) .. "}"
+         If q.cat <= #HD_C_BOW Then s = s .. " (" .. p_Signed(it.th) .. "," .. p_Signed(it.td) .. ")"
+         If (q.cat >= #HD_C_BODY) And (q.cat <= #HD_C_BOOTS) Then s = s .. " {" .. q.a .. "," .. p_Signed(it.ac) .. "}"
          If it.cur = 1 Then s = s .. " - cursed"
       EndIf
-      If (q.cat = #C_LIGHT) And (q.b > 0) Then s = s .. " (" .. it.ch .. " turns)"
+      If (q.cat = #HD_C_LIGHT) And (q.b > 0) Then s = s .. " (" .. it.ch .. " turns)"
    EndIf
    If it.n > 1 Then s = it.n .. " " .. s
    Return(s)
@@ -167,20 +167,20 @@ EndFunction
 
 Function p_ItemInfo(it)
    Local q = kinds[it.k]
-   If q.cat = #C_WEAPON
+   If q.cat = #HD_C_WEAPON
       Local s = q.a .. "d" .. q.b .. " damage"
       If q.c > 0 Then s = s .. ", good for digging"
       Return(s)
-   ElseIf q.cat = #C_BOW
+   ElseIf q.cat = #HD_C_BOW
       If q.b = 1 Then Return("multiplies arrow damage by " .. q.a)
       Return("multiplies stone damage by " .. q.a)
-   ElseIf q.cat <= #C_BOOTS
+   ElseIf q.cat <= #HD_C_BOOTS
       Return("protects by " .. q.a)
-   ElseIf q.cat = #C_LIGHT
+   ElseIf q.cat = #HD_C_LIGHT
       Return("lights " .. q.a .. " steps around you")
-   ElseIf q.cat = #C_AMMO
+   ElseIf q.cat = #HD_C_AMMO
       Return(q.a .. "d" .. q.b .. " damage")
-   ElseIf q.cat = #C_GEM
+   ElseIf q.cat = #HD_C_GEM
       Return("worth good money in town")
    EndIf
    Return("")
@@ -203,7 +203,7 @@ Function p_Weight()
    For Local i = 0 To ListItems(pack) - 1
       w = w + kinds[pack[i].k].wt * pack[i].n
    Next
-   For Local i = 0 To #SLOTS - 1
+   For Local i = 0 To #HD_SLOTS - 1
       If worn[i].n > 0 Then w = w + kinds[worn[i].k].wt
    Next
    Return(w)
@@ -212,8 +212,8 @@ EndFunction
 Function p_SameStack(a, b)
    If a.k <> b.k Then Return(False)
    Local c = kinds[a.k].cat
-   If (c < #C_AMMO) And (kinds[a.k].name <> "Pitch Torch") Then Return(False)
-   If c = #C_WAND Then Return(False)
+   If (c < #HD_C_AMMO) And (kinds[a.k].name <> "Pitch Torch") Then Return(False)
+   If c = #HD_C_WAND Then Return(False)
    If (a.th <> b.th) Or (a.td <> b.td) Or (a.ch <> b.ch) Then Return(False)
    Return(True)
 EndFunction
@@ -226,7 +226,7 @@ Function p_Give(it)
          Return(True)
       EndIf
    Next
-   If ListItems(pack) >= #MAXPACK Then Return(False)
+   If ListItems(pack) >= #HD_MAXPACK Then Return(False)
    ; keep the pack ordered by category
    Local at = ListItems(pack)
    For Local i = ListItems(pack) - 1 To 0 Step -1
@@ -258,9 +258,9 @@ Function p_DropItem(it, x, y)
          nx = x + p_R(r * 2 + 3) - r - 1
          ny = y + p_R(r * 2 + 3) - r - 1
       EndIf
-      If (nx > 0) And (ny > 0) And (nx < #MW - 1) And (ny < #MH - 1)
+      If (nx > 0) And (ny > 0) And (nx < #HD_MW - 1) And (ny < #HD_MH - 1)
          Local f = mp[p_Pos(nx, ny)]
-         If (f = #F_FLOOR) Or ((f >= #F_GRASS) And (f <= #F_PATH))
+         If (f = #HD_F_FLOOR) Or ((f >= #HD_F_GRASS) And (f <= #HD_F_PATH))
             If p_ItemAt(nx, ny) < 0
                it.x = nx
                it.y = ny
@@ -274,7 +274,7 @@ Function p_DropItem(it, x, y)
 EndFunction
 
 Function p_WornKind(eff)
-   For Local i = #C_RING To #C_AMULET
+   For Local i = #HD_C_RING To #HD_C_AMULET
       If worn[i].n > 0
          If kinds[worn[i].k].eff = eff Then Return(True)
       EndIf
@@ -283,7 +283,7 @@ Function p_WornKind(eff)
 EndFunction
 
 Function p_WornEgo(e)
-   For Local i = 0 To #SLOTS - 1
+   For Local i = 0 To #HD_SLOTS - 1
       If (worn[i].n > 0) And (worn[i].ego = e) Then Return(True)
    Next
    Return(False)
@@ -308,7 +308,7 @@ Function p_Recalc()
    p.regen = 0
    p.slowfood = 0
    If p.folk = 4 Then p.nofire = 1
-   For Local i = #C_BODY To #C_BOOTS
+   For Local i = #HD_C_BODY To #HD_C_BOOTS
       If worn[i].n > 0 Then p.ac = p.ac + kinds[worn[i].k].a + worn[i].ac
    Next
    If p_WornKind("ward") Then p.ac = p.ac + 8
@@ -325,9 +325,9 @@ Function p_Recalc()
    If p_WornEgo(8) Then might = might + 2
    If p.prot > 0 Then p.ac = p.ac + 18
    If p.haste > 0 Then p.spd = p.spd + 8
-   If worn[#C_LIGHT].n > 0
-      Local q = kinds[worn[#C_LIGHT].k]
-      If (q.b = 0) Or (worn[#C_LIGHT].ch > 0) Then p.light = q.a
+   If worn[#HD_C_LIGHT].n > 0
+      Local q = kinds[worn[#HD_C_LIGHT].k]
+      If (q.b = 0) Or (worn[#HD_C_LIGHT].ch > 0) Then p.light = q.a
    EndIf
    ; burden
    p.wtmax = 900 + might * 110
@@ -341,16 +341,16 @@ Function p_Recalc()
    p.dev = cl.dev + cl.devg * p.lv + p_Mod(1) * 3
    p.tdam = might
    Local heavy = 0
-   If worn[#C_WEAPON].n > 0
-      p.mel = p.mel + worn[#C_WEAPON].th * 3
-      p.tdam = p.tdam + worn[#C_WEAPON].td
-      heavy = Int(kinds[worn[#C_WEAPON].k].wt / 80)
+   If worn[#HD_C_WEAPON].n > 0
+      p.mel = p.mel + worn[#HD_C_WEAPON].th * 3
+      p.tdam = p.tdam + worn[#HD_C_WEAPON].td
+      heavy = Int(kinds[worn[#HD_C_WEAPON].k].wt / 80)
    EndIf
    If p.hero > 0 Then p.mel = p.mel + 25
    p.blows = p_Clamp(1 + Int(p_Clamp(might + p_Mod(3) + cl.bl + Int(p.lv * cl.bl / 9) - heavy, 0, 99) / 4), 1, 5)
    p.dig = p.stat[0] + might * 2
    If p.folk = 3 Then p.dig = p.dig + 25
-   If worn[#C_WEAPON].n > 0 Then p.dig = p.dig + kinds[worn[#C_WEAPON].k].c * 18
+   If worn[#HD_C_WEAPON].n > 0 Then p.dig = p.dig + kinds[worn[#HD_C_WEAPON].k].c * 18
    ; mana
    Local mm = 0
    If (cl.realm > 0) And (p.lv > cl.mlag)

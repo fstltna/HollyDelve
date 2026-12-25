@@ -6,11 +6,14 @@
 @VERSION 9,0
 @APPTITLE "HollyDelve"
 @APPVERSION "$VER: HollyDelve 1.0 (24.12.26)"
+@APPAUTHOR "Marisa Giancarla"
+@APPIDENTIFIER "club.gameplayer.hollydelve"
 @APPDESCRIPTION "A tile-based dungeon delve"
 @DISPLAY {Title = "HollyDelve", Width = 1024, Height = 640, Color = $14101C, Sizeable = True, ScaleMode = #SCALEMODE_AUTO}
 @BRUSH 1, "gfx/tiles.png", {LoadAlpha = True}
 @BRUSH 2, "gfx/tiles_dim.png", {LoadAlpha = True}
 
+@INCLUDE "src/const.hws"
 @INCLUDE "src/tiles.hws"
 @INCLUDE "src/data.hws"
 @INCLUDE "src/map.hws"
@@ -26,7 +29,7 @@ Function p_NewPlayer()
    p.stat = {10, 10, 10, 10, 10}
    pack = {}
    worn = {}
-   For Local i = 0 To #SLOTS - 1
+   For Local i = 0 To #HD_SLOTS - 1
       worn[i] = p_NewItem(0, 0)
    Next
    dead = {}
@@ -65,14 +68,14 @@ Function p_Create()
    p_NewPlayer()
    Local list = {}
    For Local i = 0 To ListItems(folk) - 1
-      InsertItem(list, {tile = -1, txt = folk[i].name .. " - " .. folk[i].txt, rt = "", col = #COL_TEXT})
+      InsertItem(list, {tile = -1, txt = folk[i].name .. " - " .. folk[i].txt, rt = "", col = #HD_COL_TEXT})
    Next
    Local c = p_Menu("Who are your people?", list, "Letter, click or Return to choose, Esc to go back")
    If c < 0 Then Return(False)
    p.folk = c
    list = {}
    For Local i = 0 To ListItems(calling) - 1
-      InsertItem(list, {tile = calling[i].tile, txt = calling[i].name .. " - " .. calling[i].txt, rt = "", col = #COL_TEXT})
+      InsertItem(list, {tile = calling[i].tile, txt = calling[i].name .. " - " .. calling[i].txt, rt = "", col = #HD_COL_TEXT})
    Next
    c = p_Menu("What is your calling?", list, "Letter, click or Return to choose, Esc to go back")
    If c < 0 Then Return(False)
@@ -83,7 +86,7 @@ Function p_Create()
       For Local i = 0 To 4
          s = s .. statname[i] .. " " .. p.stat[i] .. "    "
       Next
-      list = {{tile = calling[p.calling].tile, txt = "Keep these", rt = "", col = #COL_TEXT}, {tile = -1, txt = "Roll again", rt = "", col = #COL_TEXT}}
+      list = {{tile = calling[p.calling].tile, txt = "Keep these", rt = "", col = #HD_COL_TEXT}, {tile = -1, txt = "Roll again", rt = "", col = #HD_COL_TEXT}}
       c = p_Menu(s, list, "Esc to go back")
       If c < 0 Then Return(False)
       If c = 1 Then p_Roll()
@@ -139,10 +142,10 @@ Function p_AskName()
       p_Backdrop()
       p_Panel(262, 240, 500, 130)
       p_Font(20)
-      p_Text(282, 254, "What is your name?", #COL_GOLD)
+      p_Text(282, 254, "What is your name?", #HD_COL_GOLD)
       p_Text(282, 292, s .. "_", #WHITE)
       p_Font(14)
-      p_Text(282, 338, "Return when you are done", #COL_DIM)
+      p_Text(282, 338, "Return when you are done", #HD_COL_DIM)
       Flip()
       Local k = p_GetKey()
       If k = "BACKSPACE"
@@ -189,7 +192,7 @@ Function p_Run(k)
       If (disturb = 1) Or (p.hp <= 0) Or (p.depth <> d) Or ((p.x = ox) And (p.y = oy)) Then Break
       p_Redraw()
       Local f = mp[p_Pos(p.x, p.y)]
-      If (f = #F_DOWN) Or (f = #F_UP) Or (f = #F_OPEN) Then Break
+      If (f = #HD_F_DOWN) Or (f = #HD_F_UP) Or (f = #HD_F_OPEN) Then Break
       If k % 2 = 0
          Local l2 = p_OpenAt(k + 6)
          Local r2 = p_OpenAt(k + 2)
@@ -217,9 +220,9 @@ Function p_OpenAt(k)
    k = k % 8
    Local x = p.x + dirx[k]
    Local y = p.y + diry[k]
-   If (x < 0) Or (y < 0) Or (x >= #MW) Or (y >= #MH) Then Return(0)
+   If (x < 0) Or (y < 0) Or (x >= #HD_MW) Or (y >= #HD_MH) Then Return(0)
    Local f = mp[p_Pos(x, y)]
-   If (Not p_Solid(f)) Or (f = #F_DOOR) Or (f = #F_LOCKED) Then Return(1)
+   If (Not p_Solid(f)) Or (f = #HD_F_DOOR) Or (f = #HD_F_LOCKED) Then Return(1)
    Return(0)
 EndFunction
 
@@ -236,7 +239,7 @@ Function p_Follow(path)
             Return()
          EndIf
          Local f = mp[p_Pos(path[i].x, path[i].y)]
-         Local door = (f = #F_DOOR) Or (f = #F_LOCKED)
+         Local door = (f = #HD_F_DOOR) Or (f = #HD_F_LOCKED)
          If Not p_Step(path[i].x - p.x, path[i].y - p.y)
             runmode = 0
             Return()
@@ -259,7 +262,7 @@ Function p_GoTo(x, y)
    If mg[c] > 0
       Local m = ml[mg[c] - 1]
       If p_MonShown(m) And (p_Dist(x, y, p.x, p.y) > 1)
-         p_Msg(mons[m.t].name .. ": " .. mons[m.t].txt, #COL_TEXT)
+         p_Msg(mons[m.t].name .. ": " .. mons[m.t].txt, #HD_COL_TEXT)
          Return()
       EndIf
    EndIf
@@ -268,12 +271,12 @@ Function p_GoTo(x, y)
       Return()
    EndIf
    If seen[c] = 0
-      p_Msg("You have not been there yet. Press E to explore.", #COL_DIM)
+      p_Msg("You have not been there yet. Press E to explore.", #HD_COL_DIM)
       Return()
    EndIf
    Local path = p_PathTo(x, y)
    If ListItems(path) = 0
-      p_Msg("You know no way to get there.", #COL_DIM)
+      p_Msg("You know no way to get there.", #HD_COL_DIM)
       Return()
    EndIf
    p_Follow(path)
@@ -282,19 +285,19 @@ EndFunction
 ; walks to the nearest unexplored edge or item in reach
 Function p_Explore()
    If p.depth = 0
-      p_Msg("You know every stone of Candlewick already. The mine is to the east.", #COL_TEXT)
+      p_Msg("You know every stone of Candlewick already. The mine is to the east.", #HD_COL_TEXT)
       Return(False)
    EndIf
    For Local i = 0 To ListItems(ml) - 1
       If (ml[i].slp = 0) And p_Visible(ml[i].x, ml[i].y)
-         p_Msg("Not with " .. p_Lower(p_MonName(ml[i])) .. " watching.", #COL_WARN)
+         p_Msg("Not with " .. p_Lower(p_MonName(ml[i])) .. " watching.", #HD_COL_WARN)
          Return(False)
       EndIf
    Next
    Local want = {}
    For Local i = 0 To ListItems(fl) - 1
       Local c = p_Pos(fl[i].x, fl[i].y)
-      If (seen[c] = 1) And ((ListItems(pack) < #MAXPACK) Or (kinds[fl[i].k].cat = #C_GOLD)) Then want[c] = 1
+      If (seen[c] = 1) And ((ListItems(pack) < #HD_MAXPACK) Or (kinds[fl[i].k].cat = #HD_C_GOLD)) Then want[c] = 1
    Next
    Local start = p_Pos(p.x, p.y)
    Local been = {}
@@ -307,12 +310,12 @@ Function p_Explore()
       Local c = queue[head]
       head = head + 1
       For Local k = 0 To 7
-         Local q = c + diry[k] * #MW + dirx[k]
+         Local q = c + diry[k] * #HD_MW + dirx[k]
          If seen[q] = 0
             If c <> start Then goal = c
          ElseIf Not HaveItem(been, q)
             Local f = mp[q]
-            If ((Not p_Solid(f)) And ((f < #F_TRAP) Or (f > #F_TRAP + 4))) Or (f = #F_DOOR) Or (f = #F_LOCKED)
+            If ((Not p_Solid(f)) And ((f < #HD_F_TRAP) Or (f > #HD_F_TRAP + 4))) Or (f = #HD_F_DOOR) Or (f = #HD_F_LOCKED)
                been[q] = 1
                If HaveItem(want, q)
                   goal = q
@@ -325,21 +328,21 @@ Function p_Explore()
       Next
    Wend
    If goal < 0
-      p_Msg("There is nothing left to explore that you can reach. Try searching with S.", #COL_TEXT)
+      p_Msg("There is nothing left to explore that you can reach. Try searching with S.", #HD_COL_TEXT)
       Return(False)
    EndIf
-   p_Follow(p_PathTo(goal % #MW, Int(goal / #MW)))
+   p_Follow(p_PathTo(goal % #HD_MW, Int(goal / #HD_MW)))
    Return(True)
 EndFunction
 
 Function p_Rest()
    If (p.hp >= p.mhp) And (p.mp >= p.mmp) And (p.poison + p.conf + p.blind = 0)
-      p_Msg("You are as rested as you will ever be.", #COL_DIM)
+      p_Msg("You are as rested as you will ever be.", #HD_COL_DIM)
       Return()
    EndIf
    For Local i = 0 To ListItems(ml) - 1
       If (ml[i].slp = 0) And p_Visible(ml[i].x, ml[i].y)
-         p_Msg("This is no time to sleep.", #COL_WARN)
+         p_Msg("This is no time to sleep.", #HD_COL_WARN)
          Return()
       EndIf
    Next
@@ -357,9 +360,9 @@ EndFunction
 
 Function p_Stairs()
    Local f = mp[p_Pos(p.x, p.y)]
-   If f = #F_DOWN
+   If f = #HD_F_DOWN
       p_Travel(p.depth + 1, 1)
-   ElseIf f = #F_UP
+   ElseIf f = #HD_F_UP
       If p.depth = 1
          p_Travel(0, 2)
       Else
@@ -368,19 +371,19 @@ Function p_Stairs()
    Else
       ; walk to stairs you know about, down before up
       Local best = -1
-      For Local i = 0 To #MW * #MH - 1
+      For Local i = 0 To #HD_MW * #HD_MH - 1
          If seen[i] = 1
-            If mp[i] = #F_DOWN
+            If mp[i] = #HD_F_DOWN
                best = i
                Break
             EndIf
          EndIf
       Next
       If best < 0
-         p_Msg("There are no stairs here, and you have not seen any that lead down.", #COL_TEXT)
+         p_Msg("There are no stairs here, and you have not seen any that lead down.", #HD_COL_TEXT)
       Else
-         p_Msg("You head for the stairs.", #COL_DIM)
-         p_GoTo(best % #MW, Int(best / #MW))
+         p_Msg("You head for the stairs.", #HD_COL_DIM)
+         p_GoTo(best % #HD_MW, Int(best / #HD_MW))
       EndIf
    EndIf
 EndFunction
@@ -390,9 +393,9 @@ Function p_Command()
    Local k = p_GetKey()
    disturb = 0
    If k = "CLICK"
-      If (mx < #PX) And (my < #MY)
-         p_GoTo(Int(mx / #TS) + camx, Int(my / #TS) + camy)
-      ElseIf mx < #PX
+      If (mx < #HD_PX) And (my < #HD_MY)
+         p_GoTo(Int(mx / #HD_TS) + camx, Int(my / #HD_TS) + camy)
+      ElseIf mx < #HD_PX
          p_Journal()
       EndIf
       Return()
@@ -427,7 +430,7 @@ Function p_Command()
             If p_R(100) < 40 + p.srch * 2 Then found = p_SearchHere()
          EndIf
       Next
-      If Not found Then p_Msg("You find nothing unusual.", #COL_DIM)
+      If Not found Then p_Msg("You find nothing unusual.", #HD_COL_DIM)
       p_EndTurn()
    ElseIf k = "T"
       Local a = p_AskDir("Dig in which direction?")
@@ -438,7 +441,7 @@ Function p_Command()
             If p_Solid(mp[c]) And (disturb = 0) And (p.hp > 0)
                p_Dig(p.x + dirx[a], p.y + diry[a])
                p_EndTurn()
-               If mp[c] = #F_PERM Then Break
+               If mp[c] = #HD_F_PERM Then Break
             EndIf
          Next
       EndIf
@@ -458,7 +461,7 @@ Function p_Command()
    ElseIf (k = "RETURN") Or (k = "ENTER")
       p_Stairs()
    ElseIf (k = "Q") Or (k = "ESC")
-      Local opts = {{tile = -1, txt = "Keep playing", rt = "", col = #COL_TEXT}, {tile = -1, txt = "Save and return to the title", rt = "", col = #COL_TEXT}}
+      Local opts = {{tile = -1, txt = "Keep playing", rt = "", col = #HD_COL_TEXT}, {tile = -1, txt = "Save and return to the title", rt = "", col = #HD_COL_TEXT}}
       If p_Menu("Leave the mine for now?", opts, "") = 1
          If p_SaveGame() Then ingame = 0
       EndIf
@@ -470,7 +473,7 @@ Function p_WinScreen()
    Local l = {}
    Local t = {"Ummoth comes apart like smoke in a draught, and somewhere far above you every lamp in", "Candlewick lights itself.", "", "You have done what you came to do. The mine is only a mine again.", "", "You may go on delving for as long as you like, or walk home and be insufferable about it."}
    For Local i = 0 To ListItems(t) - 1
-      InsertItem(l, {s = t[i], c = #COL_TEXT})
+      InsertItem(l, {s = t[i], c = #HD_COL_TEXT})
    Next
    p_AddScore("put out the dark")
    p_Page("Light returns", l, 0)
@@ -483,20 +486,20 @@ Function p_DeathScreen()
    Local file = p_DataFile("hollydelve.save")
    If Exists(file) Then DeleteFile(file)
    p_AddScore("killed by " .. p.killer .. " on level " .. p.depth)
-   Box(0, 0, #WINW, #WINH, #COL_BACK)
+   Box(0, 0, #HD_WINW, #HD_WINH, #HD_COL_BACK)
    For Local i = 0 To 4
-      p_Tile(#T_GRAVE, 352 + i * 72, 90)
+      p_Tile(#HD_T_GRAVE, 352 + i * 72, 90)
    Next
    p_Tile(calling[p.calling].tile, 496, 140)
    p_Font(30)
-   p_TextC(512, 190, "Here lies " .. p.name, #COL_GOLD)
+   p_TextC(512, 190, "Here lies " .. p.name, #HD_COL_GOLD)
    p_Font(17)
-   p_TextC(512, 250, folk[p.folk].name .. " " .. calling[p.calling].name .. " of level " .. p.lv, #COL_TEXT)
-   p_TextC(512, 280, "Killed by " .. p.killer .. ", " .. p.depth * 50 .. " feet below the chapel", #COL_TEXT)
-   p_TextC(512, 310, p.kills .. " creatures slain, " .. p.gold .. " gold carried, " .. turn .. " turns", #COL_TEXT)
-   p_TextC(512, 350, "Score " .. p_Score(), #COL_GOLD)
+   p_TextC(512, 250, folk[p.folk].name .. " " .. calling[p.calling].name .. " of level " .. p.lv, #HD_COL_TEXT)
+   p_TextC(512, 280, "Killed by " .. p.killer .. ", " .. p.depth * 50 .. " feet below the chapel", #HD_COL_TEXT)
+   p_TextC(512, 310, p.kills .. " creatures slain, " .. p.gold .. " gold carried, " .. turn .. " turns", #HD_COL_TEXT)
+   p_TextC(512, 350, "Score " .. p_Score(), #HD_COL_GOLD)
    p_Font(14)
-   p_TextC(512, 560, "Any key", #COL_DIM)
+   p_TextC(512, 560, "Any key", #HD_COL_DIM)
    Flip()
    p_GetKey()
    p_Hall()
@@ -523,11 +526,11 @@ Function p_Backdrop()
    Local y = 0
    For Local y = 0 To 19
       For Local x = 0 To 31
-         Local t = #T_TOP0
+         Local t = #HD_T_TOP0
          If (y > 13) Or ((y > 8) And (Abs(x - 15.5) < 5))
-            t = #T_FLOOR0A + (x * 5 + y * 3) % 2
+            t = #HD_T_FLOOR0A + (x * 5 + y * 3) % 2
          ElseIf (y = 13) Or ((y = 8) And (Abs(x - 15.5) < 5))
-            t = #T_FACE0
+            t = #HD_T_FACE0
          EndIf
          p_TileDim(t, x * 32, y * 32)
       Next
@@ -536,21 +539,21 @@ EndFunction
 
 Function p_Title()
    p_Backdrop()
-   Local cast = {#T_M_UMMOTH, #T_M_ELDERDRAKE, #T_M_HEXER, #T_M_KNOCKER, #T_M_MOTH, #T_I_LANTERN, #T_P_LAMP, #T_P_WARDEN, #T_P_WITCH, #T_P_FOREST, #T_P_SNEAK}
+   Local cast = {#HD_T_M_UMMOTH, #HD_T_M_ELDERDRAKE, #HD_T_M_HEXER, #HD_T_M_KNOCKER, #HD_T_M_MOTH, #HD_T_I_LANTERN, #HD_T_P_LAMP, #HD_T_P_WARDEN, #HD_T_P_WITCH, #HD_T_P_FOREST, #HD_T_P_SNEAK}
    For Local i = 0 To ListItems(cast) - 1
       p_Tile(cast[i], 160 + i * 67, 528)
    Next
    p_Font(72)
    p_TextC(515, 67, "HollyDelve", $000000)
-   p_TextC(512, 64, "HollyDelve", #COL_GOLD)
+   p_TextC(512, 64, "HollyDelve", #HD_COL_GOLD)
    p_Font(17)
-   p_TextC(512, 160, "Twenty levels down, something is eating the light.", #COL_TEXT)
+   p_TextC(512, 160, "Twenty levels down, something is eating the light.", #HD_COL_TEXT)
    p_Panel(382, 212, 260, 196)
    Local y = 226
    Local t = {"N    New delver", "C    Continue", "S    Hall of delvers", "H    How to play", "Q    Quit"}
    For Local i = 0 To 4
-      Local col = #COL_TEXT
-      If (i = 1) And (Not p_HaveSave()) Then col = #COL_DIM
+      Local col = #HD_COL_TEXT
+      If (i = 1) And (Not p_HaveSave()) Then col = #HD_COL_DIM
       p_Text(412, y + i * 34, t[i], col)
    Next
    Flip()
@@ -589,7 +592,7 @@ Repeat
    If k = "N"
       If p_Create()
          ingame = 1
-         p_Msg("Candlewick's lamps are going out one by one. Shop first, then take the mine stairs in the east.", #COL_GOLD)
+         p_Msg("Candlewick's lamps are going out one by one. Shop first, then take the mine stairs in the east.", #HD_COL_GOLD)
          p_Travel(0, 0)
          p_Play()
       EndIf

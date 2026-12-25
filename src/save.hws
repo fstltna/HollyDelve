@@ -28,7 +28,7 @@ Function p_WriteNums(arr, n)
    Local s = ""
    For Local i = 0 To n - 1
       s = s .. Int(arr[i])
-      If (i % #MW = #MW - 1) Or (i = n - 1)
+      If (i % #HD_MW = #HD_MW - 1) Or (i = n - 1)
          WriteLine(1, s)
          s = ""
       Else
@@ -78,7 +78,7 @@ EndFunction
 
 Function p_SaveGame()
    If Not p_OpenOut(p_DataFile("hollydelve.save"))
-      p_Msg("The game could not be saved here.", #COL_BAD)
+      p_Msg("The game could not be saved here.", #HD_COL_BAD)
       Return(False)
    EndIf
    WriteLine(1, "HOLLYDELVE 1")
@@ -94,13 +94,13 @@ Function p_SaveGame()
    p_WriteNums(look, ListItems(kinds))
    p_WriteNums(dead, ListItems(mons))
    p_WriteItems(pack)
-   For Local i = 0 To #SLOTS - 1
+   For Local i = 0 To #HD_SLOTS - 1
       p_WriteItem(worn[i])
    Next
    For Local i = 0 To 5
       p_WriteItems(stock[i])
    Next
-   Local cells = #MW * #MH
+   Local cells = #HD_MW * #HD_MH
    p_WriteNums(mp, cells)
    p_WriteNums(seen, cells)
    p_WriteNums(litc, cells)
@@ -142,14 +142,14 @@ Function p_LoadGame()
    look = p_ReadNums(ListItems(kinds))
    dead = p_ReadNums(ListItems(mons))
    pack = p_ReadItems()
-   For Local i = 0 To #SLOTS - 1
+   For Local i = 0 To #HD_SLOTS - 1
       worn[i] = p_ReadItem()
    Next
    stock = {}
    For Local i = 0 To 5
       InsertItem(stock, p_ReadItems())
    Next
-   Local cells = #MW * #MH
+   Local cells = #HD_MW * #HD_MH
    p_ClearGrids(0)
    mp = p_ReadNums(cells)
    seen = p_ReadNums(cells)
@@ -171,7 +171,7 @@ Function p_LoadGame()
    p_Recalc()
    p_Look()
    p_Notice()
-   p_Msg("You pick up your lamp again. Welcome back, " .. p.name .. ".", #COL_GOLD)
+   p_Msg("You pick up your lamp again. Welcome back, " .. p.name .. ".", #HD_COL_GOLD)
    Return(True)
 EndFunction
 
@@ -217,8 +217,8 @@ Function p_Hall()
    Local list = p_ReadScores()
    Local lines = {}
    For Local i = 0 To ListItems(list) - 1
-      InsertItem(lines, {s = (i + 1) .. ".   " .. list[i].v .. "   " .. list[i].s, c = #COL_TEXT})
+      InsertItem(lines, {s = (i + 1) .. ".   " .. list[i].v .. "   " .. list[i].s, c = #HD_COL_TEXT})
    Next
-   If ListItems(lines) = 0 Then InsertItem(lines, {s = "Nobody yet. The first page is yours.", c = #COL_DIM})
+   If ListItems(lines) = 0 Then InsertItem(lines, {s = "Nobody yet. The first page is yours.", c = #HD_COL_DIM})
    p_Page("Hall of delvers", lines, 0)
 EndFunction
